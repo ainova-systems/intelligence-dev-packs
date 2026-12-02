@@ -29,4 +29,4 @@ Land the pending work as one verified, cleanly described commit. Invoke at miles
 
 ## Constraints
 
-- Never weaken a gate to commit (`dev-verification-gates`); never `--no-verify`. A merge, cherry-pick or revert commit takes steps 2 and 3 - gates, review, secret scan - like any other commit, never a bare `git commit` around them.
+- Never weaken a gate to commit (`dev-verification-gates`); never `--no-verify`. A merge, cherry-pick or revert commit carries its whole index, so steps 2 and 3 judge that whole index - `--only` narrows nothing, and a live credential anywhere in it blocks - never a bare `git commit` around them. When the script names a `--continue`, the sequence goes on and the gates run on its end before the push.

@@ -8,7 +8,8 @@
 // A merge, cherry-pick or revert in progress: git refuses a partial commit there, so the
 // named paths are staged and the whole index is committed as the operation's commit - the merge
 // message git prepared when neither -m nor -F is given. A named path still holding a conflict
-// marker, or any path still unmerged, stops it before anything is staged or committed. A rebase in
+// marker, any path still unmerged, or a staged file holding a marker stops it before it commits.
+// A cherry-pick or revert of several commits exits 1 after the commit, naming its `--continue`. A rebase in
 // progress stops it: a rebase finishes with `git rebase --continue`. A -F file is read from where
 // the script was started.
 //
@@ -39,7 +40,9 @@ function git(args, { allowFail = false } = {}) {
   return res;
 }
 
-const lines = (out) => out.split('\n').map((l) => l.trim()).filter(Boolean);
+// Paths from a `-z` listing: NUL-separated and unquoted, so a name with spaces or non-ASCII
+// letters reads as written.
+const names = (out) => out.split('\0').filter(Boolean);
 
 export function parseArgs(argv) {
   const out = { message: [], paths: [] };
@@ -75,9 +78,9 @@ export function operation() {
 export function carried() {
   const parent = git(['rev-parse', '--verify', '--quiet', 'HEAD^1'], { allowFail: true }).status === 0;
   const args = parent
-    ? ['diff-tree', '-r', '--name-only', '--no-renames', 'HEAD^1', 'HEAD']
-    : ['diff-tree', '-r', '--root', '--no-commit-id', '--name-only', '--no-renames', 'HEAD'];
-  return lines(git(args).stdout).sort();
+    ? ['diff-tree', '-r', '-z', '--name-only', '--no-renames', 'HEAD^1', 'HEAD']
+    : ['diff-tree', '-r', '-z', '--root', '--no-commit-id', '--name-only', '--no-renames', 'HEAD'];
+  return names(git(args).stdout).sort();
 }
 
 // A path as git names it from the repository root. A relative path joins git's own prefix for the
@@ -103,9 +106,15 @@ function main(argv) {
     const marked = named.filter((p) => existsSync(p) && statSync(p).isFile() && MARKER.test(readFileSync(p, 'utf8')));
     if (marked.length) throw new Error(`conflict markers left in ${marked.join(', ')} - resolve them first (git-resolve-conflicts)`);
     if (named.length) git(['add', '--', ...named]);
-    const conflicted = lines(git(['diff', '--name-only', '--diff-filter=U']).stdout);
+    const conflicted = names(git(['diff', '-z', '--name-only', '--diff-filter=U']).stdout);
     if (conflicted.length) throw new Error(`a ${op} is in progress with paths still in conflict: ${conflicted.join(', ')} - resolve them first (git-resolve-conflicts)`);
-    expected = lines(git(['diff', '--cached', '--name-only', '--no-renames', 'HEAD']).stdout).sort();
+    expected = names(git(['diff', '--cached', '-z', '--name-only', '--no-renames', 'HEAD']).stdout).sort();
+    const staged = names(git(['diff', '--cached', '-z', '--name-only', '--no-renames', '--diff-filter=d', 'HEAD']).stdout);
+    const stagedMarked = staged.filter((p) => {
+      const blob = git(['cat-file', 'blob', `:${p}`], { allowFail: true }); // a submodule entry has no blob
+      return blob.status === 0 && MARKER.test(blob.stdout);
+    });
+    if (stagedMarked.length) throw new Error(`conflict markers staged in ${stagedMarked.join(', ')} - resolve them first (git-resolve-conflicts)`);
     git(['commit', ...(message.length ? message : ['--no-edit'])]);
   } else {
     if (!named.length) throw new Error('name the paths this commit carries');
@@ -119,6 +128,10 @@ function main(argv) {
   const missing = expected.filter((p) => !got.includes(p));
   const extra = got.filter((p) => !expected.includes(p));
   console.log(`committed ${sha}${op ? ` as the ${op} commit` : ''}: ${got.length} path(s)`);
+  if ((op === 'cherry-pick' || op === 'revert') && gitPathExists('sequencer/todo')) {
+    console.error(`the ${op} has more commits to apply: git ${op} --continue, then the gates again, before pushing`);
+    return 1;
+  }
   if (missing.length || extra.length) {
     if (missing.length) console.error(`not in the commit: ${missing.join(', ')}`);
     if (extra.length) console.error(`in the commit but not meant: ${extra.join(', ')}`);

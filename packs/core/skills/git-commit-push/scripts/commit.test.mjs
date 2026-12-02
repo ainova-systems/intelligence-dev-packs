@@ -164,3 +164,40 @@ test('a rebase in progress stops without committing and names git rebase --conti
   assert.match(res.out, /STOP: a rebase is in progress - it finishes with git rebase --continue/);
   assert.equal(r.git('rev-parse', 'HEAD').out, head);
 });
+
+test('a merge whose staged file still holds markers stops, even when that file is not named', (t) => {
+  const r = conflictedMerge(t);
+  r.git('add', 'f');
+  const head = r.git('rev-parse', 'HEAD').out;
+  const res = r.commit('-m', 'Merged side into main');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /STOP: conflict markers staged in f/);
+  assert.equal(r.git('rev-parse', 'HEAD').out, head);
+});
+
+test('a path with non-ASCII letters and a space passes the check after an ordinary commit', (t) => {
+  const r = repo(t);
+  r.write('café menu.txt', 'new');
+  r.git('add', 'café menu.txt');
+  const res = r.commit('-m', 'Added the menu', '--', 'café menu.txt');
+  assert.equal(res.code, 0, res.out);
+});
+
+test('a cherry-pick of several commits stopped on the first exits 1 after committing it and names --continue', (t) => {
+  const r = repo(t);
+  r.git('switch', '-q', '-c', 'pick');
+  r.write('f', 'picked');
+  r.git('commit', '-q', '-am', 'First pick');
+  r.write('g', 'second');
+  r.git('add', 'g');
+  r.git('commit', '-q', '-m', 'Second pick');
+  r.git('switch', '-q', 'main');
+  r.write('f', 'main');
+  r.git('commit', '-q', '-am', 'Main');
+  assert.notEqual(r.git('cherry-pick', 'pick~1', 'pick').code, 0, 'the first pick must conflict');
+  r.write('f', 'resolved');
+  const res = r.commit('-m', 'First pick', '--', 'f');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /the cherry-pick has more commits to apply: git cherry-pick --continue/);
+  assert.equal(r.git('log', '-1', '--format=%s').out, 'First pick');
+});
