@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-02
+
+`git-commit-push` completes a merge, cherry-pick or revert after its conflicts are resolved.
+
 ### Changed
 
 - The repository's own Intelligence project moved to Intelligence 0.30.1, and its Claude Code settings no longer load the always-on rules a second time through `AGENTS.md`.
