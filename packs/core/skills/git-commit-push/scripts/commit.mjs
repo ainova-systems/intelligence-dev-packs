@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// `git-commit-push` step 6: makes the commit and checks it carries exactly what was meant. Node and
+// git only, with no shell, so it runs the same on Linux, macOS and Windows.
+//
+//   node commit.mjs (-m <message> | -F <file>) [--] <path>...
+//
+// Ordinary commit: `git commit --only` of the named paths, so anything else staged stays out.
+// A merge, cherry-pick, revert or rebase in progress: git refuses a partial commit there, so the
+// named paths are staged and the whole index is committed as the operation's commit - the merge
+// message git prepared when neither -m nor -F is given. A named path still holding a conflict
+// marker, or any path still unmerged, stops it before anything is staged or committed.
+//
+// Afterwards the commit's files against its first parent must equal the named paths (ordinary) or
+// the index it committed (operation); a difference is printed and exits 1, the commit kept.
+//
+// Exit codes: 0 committed and checked; 1 stopped or the check failed, with the reason.
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const OPERATIONS = [
+  ['MERGE_HEAD', 'merge'],
+  ['CHERRY_PICK_HEAD', 'cherry-pick'],
+  ['REVERT_HEAD', 'revert'],
+  ['rebase-merge', 'rebase'],
+  ['rebase-apply', 'rebase'],
+];
+const MARKER = /^(<{7}|>{7})( |$)/m;
+
+function git(args, { allowFail = false } = {}) {
+  const res = spawnSync('git', args, { encoding: 'utf8' });
+  if (res.error) throw res.error;
+  if (res.status !== 0 && !allowFail) {
+    throw new Error(`git ${args.join(' ')} failed: ${(res.stderr || res.stdout).trim()}`);
+  }
+  return res;
+}
+
+const lines = (out) => out.split('\n').map((l) => l.trim()).filter(Boolean);
+
+export function parseArgs(argv) {
+  const out = { message: [], paths: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--') {
+      out.paths.push(...argv.slice(i + 1));
+      break;
+    }
+    if (a === '-m' || a === '-F') {
+      if (argv[i + 1] === undefined) throw new Error(`${a} needs a value`);
+      if (out.message.length) throw new Error('give one message: -m or -F, once');
+      out.message = [a, argv[++i]];
+    } else if (a.startsWith('-')) {
+      throw new Error(`unknown option ${a}`);
+    } else {
+      out.paths.push(a);
+    }
+  }
+  return out;
+}
+
+// The operation in progress in this checkout, or null.
+export function operation() {
+  for (const [marker, name] of OPERATIONS) {
+    if (existsSync(git(['rev-parse', '--path-format=absolute', '--git-path', marker]).stdout.trim())) return name;
+  }
+  return null;
+}
+
+// Paths the commit at HEAD carries against its first parent (all of its tree for a root commit).
+export function carried() {
+  const parent = git(['rev-parse', '--verify', '--quiet', 'HEAD^1'], { allowFail: true }).status === 0;
+  const args = parent
+    ? ['diff-tree', '-r', '--name-only', '--no-renames', 'HEAD^1', 'HEAD']
+    : ['diff-tree', '-r', '--root', '--no-commit-id', '--name-only', '--no-renames', 'HEAD'];
+  return lines(git(args).stdout).sort();
+}
+
+function main(argv) {
+  const { message, paths } = parseArgs(argv);
+  const root = git(['rev-parse', '--show-toplevel']).stdout.trim();
+  const named = [...new Set(paths.map((p) => relative(root, resolve(p)).split('\\').join('/')))].sort();
+  process.chdir(root);
+  const op = operation();
+
+  let expected;
+  if (op) {
+    const marked = named.filter((p) => existsSync(p) && statSync(p).isFile() && MARKER.test(readFileSync(p, 'utf8')));
+    if (marked.length) throw new Error(`conflict markers left in ${marked.join(', ')} - resolve them first (git-resolve-conflicts)`);
+    if (named.length) git(['add', '--', ...named]);
+    const conflicted = lines(git(['diff', '--name-only', '--diff-filter=U']).stdout);
+    if (conflicted.length) throw new Error(`a ${op} is in progress with paths still in conflict: ${conflicted.join(', ')} - resolve them first (git-resolve-conflicts)`);
+    expected = lines(git(['diff', '--cached', '--name-only', '--no-renames', 'HEAD']).stdout).sort();
+    git(['commit', ...(message.length ? message : ['--no-edit'])]);
+  } else {
+    if (!named.length) throw new Error('name the paths this commit carries');
+    if (!message.length) throw new Error('give the message: -m <message> or -F <file>');
+    expected = named;
+    git(['commit', '--only', ...message, '--', ...named]);
+  }
+
+  const sha = git(['rev-parse', '--short', 'HEAD']).stdout.trim();
+  const got = carried();
+  const missing = expected.filter((p) => !got.includes(p));
+  const extra = got.filter((p) => !expected.includes(p));
+  console.log(`committed ${sha}${op ? ` as the ${op} commit` : ''}: ${got.length} path(s)`);
+  if (op === 'rebase') console.log('the rebase is still in progress: git rebase --continue');
+  if (missing.length || extra.length) {
+    if (missing.length) console.error(`not in the commit: ${missing.join(', ')}`);
+    if (extra.length) console.error(`in the commit but not meant: ${extra.join(', ')}`);
+    return 1;
+  }
+  return 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`STOP: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

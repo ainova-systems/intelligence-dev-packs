@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `git-commit-push` completes a merge, cherry-pick or revert after its conflicts are resolved, where its partial commit was refused (`cannot do a partial commit during a merge`). Its bundled `scripts/commit.mjs` commits the whole index in that case, stops on a path still in conflict, and checks the commit's files against its first parent; `git-resolve-conflicts` hands a merge to it.
+
 ## [0.18.2] - 2026-11-17
 
 `git-merge-pr` requires every success factor on a human-driven pull request too, unless the owner waives them with `--skip-factors`.

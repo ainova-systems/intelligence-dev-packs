@@ -1,0 +1,120 @@
+// Runs commit.mjs against throwaway repositories: an ordinary commit of named paths, and the
+// commits git refuses to make partially - a merge and a cherry-pick after their conflicts resolve.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from './commit.mjs';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'commit.mjs');
+
+function repo(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'commit-push-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => {
+    const res = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+    return { code: res.status, out: `${res.stdout}${res.stderr}`.trim() };
+  };
+  const write = (file, text) => writeFileSync(join(dir, file), `${text}\n`);
+  const commit = (...args) => {
+    const res = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+    return { code: res.status, out: `${res.stdout}${res.stderr}` };
+  };
+  git('init', '-q', '-b', 'main');
+  for (const [k, v] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) git('config', k, v);
+  write('f', 'base');
+  git('add', 'f');
+  git('commit', '-q', '-m', 'Base');
+  return { dir, git, write, commit };
+}
+
+// A merge of `side` into `main` that conflicts on f; main also adds g.
+function conflictedMerge(t) {
+  const r = repo(t);
+  r.git('switch', '-q', '-c', 'side');
+  r.write('f', 'side');
+  r.write('h', 'side only');
+  r.git('add', 'f', 'h');
+  r.git('commit', '-q', '-m', 'Side');
+  r.git('switch', '-q', 'main');
+  r.write('f', 'main');
+  r.write('g', 'main only');
+  r.git('add', 'f', 'g');
+  r.git('commit', '-q', '-m', 'Main');
+  assert.notEqual(r.git('merge', 'side').code, 0, 'the merge must conflict');
+  return r;
+}
+
+test('an ordinary commit carries the named paths and leaves another staged path out', (t) => {
+  const r = repo(t);
+  r.write('f', 'changed');
+  r.write('other', 'staged elsewhere');
+  r.git('add', 'other');
+  const res = r.commit('-m', 'Changed f', '--', 'f');
+  assert.equal(res.code, 0, res.out);
+  assert.equal(r.git('show', '--name-only', '--format=', 'HEAD').out, 'f');
+  assert.match(r.git('status', '--porcelain').out, /^A {2}other$/m);
+});
+
+test('a resolved merge commits as a merge with both parents, its paths checked against the first parent', (t) => {
+  const r = conflictedMerge(t);
+  r.write('f', 'resolved');
+  const res = r.commit('-m', 'Merged side into main', '--', 'f');
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, /as the merge commit/);
+  assert.equal(r.git('rev-list', '--parents', '-n', '1', 'HEAD').out.split(' ').length, 3);
+  assert.equal(r.git('log', '-1', '--format=%s').out, 'Merged side into main');
+  assert.deepEqual(r.git('diff', '--name-only', 'HEAD^1', 'HEAD').out.split('\n'), ['f', 'h']);
+  assert.equal(r.git('status', '--porcelain').out, '');
+});
+
+test('a resolved merge without a message keeps the message git prepared', (t) => {
+  const r = conflictedMerge(t);
+  r.write('f', 'resolved');
+  const res = r.commit('--', 'f');
+  assert.equal(res.code, 0, res.out);
+  assert.equal(r.git('log', '-1', '--format=%s').out, "Merge branch 'side'");
+});
+
+test('a merge with a path still in conflict stops before committing', (t) => {
+  const r = conflictedMerge(t);
+  const head = r.git('rev-parse', 'HEAD').out;
+  const res = r.commit('-m', 'Merged side into main');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /STOP: a merge is in progress with paths still in conflict: f/);
+  assert.equal(r.git('rev-parse', 'HEAD').out, head);
+});
+
+test('a named path still holding conflict markers stops before it is staged', (t) => {
+  const r = conflictedMerge(t);
+  const res = r.commit('-m', 'Merged side into main', '--', 'f');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /STOP: conflict markers left in f/);
+  assert.match(r.git('status', '--porcelain').out, /^UU f$/m, 'f must stay unmerged');
+});
+
+test('a resolved cherry-pick commits the whole index', (t) => {
+  const r = repo(t);
+  r.git('switch', '-q', '-c', 'pick');
+  r.write('f', 'picked');
+  r.git('commit', '-q', '-am', 'Picked change');
+  r.git('switch', '-q', 'main');
+  r.write('f', 'main');
+  r.git('commit', '-q', '-am', 'Main');
+  assert.notEqual(r.git('cherry-pick', 'pick').code, 0, 'the cherry-pick must conflict');
+  r.write('f', 'resolved');
+  const res = r.commit('-m', 'Picked change', '--', 'f');
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, /as the cherry-pick commit/);
+  assert.equal(r.git('show', '--name-only', '--format=', 'HEAD').out, 'f');
+});
+
+test('parseArgs takes one message and the paths, with or without --', () => {
+  assert.deepEqual(parseArgs(['-m', 'Msg', '--', 'a', '-b']), { message: ['-m', 'Msg'], paths: ['a', '-b'] });
+  assert.deepEqual(parseArgs(['-F', 'msg.txt', 'a']), { message: ['-F', 'msg.txt'], paths: ['a'] });
+  assert.throws(() => parseArgs(['-m', 'a', '-m', 'b']), /one message/);
+  assert.throws(() => parseArgs(['-m']), /needs a value/);
+});
