@@ -113,7 +113,10 @@ function main(argv) {
     const staged = names(git(['diff', '--cached', '-z', '--name-only', '--no-renames', '--diff-filter=d', 'HEAD']).stdout);
     // One search of the index, never a file read into memory; a match outside what is staged is
     // someone's text about markers, not a conflict.
-    const withMarkers = new Set(names(git(['grep', '--cached', '-lz', '-I', '-E', MARKER_GREP], { allowFail: true }).stdout));
+    // `-a` searches a file .gitattributes marks binary too, such as a lockfile; exit 1 is no match.
+    const search = git(['grep', '--cached', '-lz', '-a', '-E', MARKER_GREP], { allowFail: true });
+    if (search.status > 1) throw new Error(`git grep failed: ${search.stderr.trim()}`);
+    const withMarkers = new Set(names(search.stdout));
     const stagedMarked = staged.filter((p) => withMarkers.has(p));
     if (stagedMarked.length) throw new Error(`conflict markers staged in ${stagedMarked.join(', ')} - resolve them first (git-resolve-conflicts)`);
     git(['commit', ...(message.length ? message : ['--no-edit'])]);

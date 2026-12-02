@@ -218,3 +218,22 @@ test('a merge that brings in a file over a megabyte commits', (t) => {
   assert.equal(res.code, 0, res.out);
   assert.deepEqual(r.git('diff', '--name-only', 'HEAD^1', 'HEAD').out.split('\n'), ['big', 'f']);
 });
+
+test('staged markers in a file .gitattributes marks binary still stop the merge', (t) => {
+  const r = repo(t);
+  r.write('.gitattributes', 'f binary');
+  r.git('add', '.gitattributes');
+  r.git('commit', '-q', '-m', 'Attributes');
+  r.git('switch', '-q', '-c', 'side');
+  r.write('f', 'side');
+  r.git('commit', '-q', '-am', 'Side');
+  r.git('switch', '-q', 'main');
+  r.write('f', 'main');
+  r.git('commit', '-q', '-am', 'Main');
+  r.git('merge', 'side');
+  r.write('f', '<<<<<<< HEAD\nmain\n=======\nside\n>>>>>>> side');
+  r.git('add', 'f');
+  const res = r.commit('-m', 'Merged side into main');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /STOP: conflict markers staged in f/);
+});
