@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from './commit.mjs';
+import { fromRoot, parseArgs } from './commit.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'commit.mjs');
 
@@ -20,7 +20,8 @@ function repo(t) {
   };
   const write = (file, text) => writeFileSync(join(dir, file), `${text}\n`);
   const commit = (...args) => {
-    const res = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+    const cwd = args[0]?.cwd ? join(dir, args.shift().cwd) : dir;
+    const res = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
     return { code: res.status, out: `${res.stdout}${res.stderr}` };
   };
   git('init', '-q', '-b', 'main');
@@ -117,4 +118,20 @@ test('parseArgs takes one message and the paths, with or without --', () => {
   assert.deepEqual(parseArgs(['-F', 'msg.txt', 'a']), { message: ['-F', 'msg.txt'], paths: ['a'] });
   assert.throws(() => parseArgs(['-m', 'a', '-m', 'b']), /one message/);
   assert.throws(() => parseArgs(['-m']), /needs a value/);
+});
+
+test('a path named from a subdirectory is committed under its path from the root', (t) => {
+  const r = repo(t);
+  mkdirSync(join(r.dir, 'sub'));
+  r.write('sub/a', 'new');
+  r.git('add', 'sub/a');
+  const res = r.commit({ cwd: 'sub' }, '-m', 'Added a', '--', 'a');
+  assert.equal(res.code, 0, res.out);
+  assert.equal(r.git('show', '--name-only', '--format=', 'HEAD').out, 'sub/a');
+});
+
+test('fromRoot joins git\'s prefix and normalizes either separator', () => {
+  assert.equal(fromRoot('/repo', '', 'f'), 'f');
+  assert.equal(fromRoot('/repo', 'sub/', '..\\g'), 'g');
+  assert.equal(fromRoot('/repo', 'sub/', './x/y'), 'sub/x/y');
 });

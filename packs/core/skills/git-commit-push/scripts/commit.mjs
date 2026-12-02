@@ -17,7 +17,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { isAbsolute, posix, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const OPERATIONS = [
@@ -78,10 +78,19 @@ export function carried() {
   return lines(git(args).stdout).sort();
 }
 
+// A path as git names it from the repository root. A relative path joins git's own prefix for the
+// working directory, so a short (8.3) Windows name in the directory cannot misplace it.
+export function fromRoot(root, prefix, path) {
+  const p = path.split('\\').join('/');
+  if (isAbsolute(path)) return relative(root, path).split('\\').join('/');
+  return posix.normalize(`${prefix}${p}`).replace(/^\.\//, '');
+}
+
 function main(argv) {
   const { message, paths } = parseArgs(argv);
   const root = git(['rev-parse', '--show-toplevel']).stdout.trim();
-  const named = [...new Set(paths.map((p) => relative(root, resolve(p)).split('\\').join('/')))].sort();
+  const prefix = git(['rev-parse', '--show-prefix']).stdout.trim();
+  const named = [...new Set(paths.map((p) => fromRoot(root, prefix, p)))].sort();
   process.chdir(root);
   const op = operation();
 
