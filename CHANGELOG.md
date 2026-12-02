@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The repository's own Intelligence project moved to Intelligence 0.30.1.
+- The repository's own Intelligence project moved to Intelligence 0.30.1, and its Claude Code settings no longer load the always-on rules a second time through `AGENTS.md`.
 
 ## [0.18.2] - 2026-11-17
 
