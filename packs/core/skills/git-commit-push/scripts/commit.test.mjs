@@ -237,3 +237,14 @@ test('staged markers in a file .gitattributes marks binary still stop the merge'
   assert.equal(res.code, 1, res.out);
   assert.match(res.out, /STOP: conflict markers staged in f/);
 });
+
+test('a marker search that fails stops the merge instead of reading as no markers', (t) => {
+  const r = conflictedMerge(t);
+  r.write('f', 'resolved');
+  r.git('config', 'grep.threads', 'abc');
+  const head = r.git('rev-parse', 'HEAD').out;
+  const res = r.commit('-m', 'Merged side into main', '--', 'f');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /STOP: git grep failed/);
+  assert.equal(r.git('rev-parse', 'HEAD').out, head);
+});
