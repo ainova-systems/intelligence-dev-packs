@@ -201,3 +201,20 @@ test('a cherry-pick of several commits stopped on the first exits 1 after commit
   assert.match(res.out, /the cherry-pick has more commits to apply: git cherry-pick --continue/);
   assert.equal(r.git('log', '-1', '--format=%s').out, 'First pick');
 });
+
+test('a merge that brings in a file over a megabyte commits', (t) => {
+  const r = repo(t);
+  r.git('switch', '-q', '-c', 'side');
+  r.write('f', 'side');
+  r.write('big', 'x'.repeat(2 * 1024 * 1024));
+  r.git('add', 'f', 'big');
+  r.git('commit', '-q', '-m', 'Side');
+  r.git('switch', '-q', 'main');
+  r.write('f', 'main');
+  r.git('commit', '-q', '-am', 'Main');
+  assert.notEqual(r.git('merge', 'side').code, 0, 'the merge must conflict');
+  r.write('f', 'resolved');
+  const res = r.commit('-m', 'Merged side into main', '--', 'f');
+  assert.equal(res.code, 0, res.out);
+  assert.deepEqual(r.git('diff', '--name-only', 'HEAD^1', 'HEAD').out.split('\n'), ['big', 'f']);
+});

@@ -30,9 +30,10 @@ const OPERATIONS = [
 ];
 const REBASE = ['rebase-merge', 'rebase-apply'];
 const MARKER = /^(<{7}|>{7})( |$)/m;
+const MARKER_GREP = '^(<{7}|>{7})( |$)';
 
 function git(args, { allowFail = false } = {}) {
-  const res = spawnSync('git', args, { encoding: 'utf8' });
+  const res = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (res.error) throw res.error;
   if (res.status !== 0 && !allowFail) {
     throw new Error(`git ${args.join(' ')} failed: ${(res.stderr || res.stdout).trim()}`);
@@ -110,10 +111,10 @@ function main(argv) {
     if (conflicted.length) throw new Error(`a ${op} is in progress with paths still in conflict: ${conflicted.join(', ')} - resolve them first (git-resolve-conflicts)`);
     expected = names(git(['diff', '--cached', '-z', '--name-only', '--no-renames', 'HEAD']).stdout).sort();
     const staged = names(git(['diff', '--cached', '-z', '--name-only', '--no-renames', '--diff-filter=d', 'HEAD']).stdout);
-    const stagedMarked = staged.filter((p) => {
-      const blob = git(['cat-file', 'blob', `:${p}`], { allowFail: true }); // a submodule entry has no blob
-      return blob.status === 0 && MARKER.test(blob.stdout);
-    });
+    // One search of the index, never a file read into memory; a match outside what is staged is
+    // someone's text about markers, not a conflict.
+    const withMarkers = new Set(names(git(['grep', '--cached', '-lz', '-I', '-E', MARKER_GREP], { allowFail: true }).stdout));
+    const stagedMarked = staged.filter((p) => withMarkers.has(p));
     if (stagedMarked.length) throw new Error(`conflict markers staged in ${stagedMarked.join(', ')} - resolve them first (git-resolve-conflicts)`);
     git(['commit', ...(message.length ? message : ['--no-edit'])]);
   } else {
