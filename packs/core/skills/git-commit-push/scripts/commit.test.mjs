@@ -135,3 +135,32 @@ test('fromRoot joins git\'s prefix and normalizes either separator', () => {
   assert.equal(fromRoot('/repo', 'sub/', '..\\g'), 'g');
   assert.equal(fromRoot('/repo', 'sub/', './x/y'), 'sub/x/y');
 });
+
+test('a message file named from a subdirectory is read from there', (t) => {
+  const r = repo(t);
+  mkdirSync(join(r.dir, 'sub'));
+  r.write('sub/a', 'new');
+  r.write('sub/msg.txt', 'Added a with `quotes` "here"');
+  r.git('add', 'sub/a');
+  const res = r.commit({ cwd: 'sub' }, '-F', 'msg.txt', '--', 'a');
+  assert.equal(res.code, 0, res.out);
+  assert.equal(r.git('log', '-1', '--format=%s').out, 'Added a with `quotes` "here"');
+});
+
+test('a rebase in progress stops without committing and names git rebase --continue', (t) => {
+  const r = repo(t);
+  r.git('switch', '-q', '-c', 'topic');
+  r.write('f', 'topic');
+  r.git('commit', '-q', '-am', 'Topic');
+  r.git('switch', '-q', 'main');
+  r.write('f', 'main');
+  r.git('commit', '-q', '-am', 'Main');
+  r.git('switch', '-q', 'topic');
+  assert.notEqual(r.git('rebase', 'main').code, 0, 'the rebase must conflict');
+  r.write('f', 'resolved');
+  const head = r.git('rev-parse', 'HEAD').out;
+  const res = r.commit('-m', 'Topic', '--', 'f');
+  assert.equal(res.code, 1, res.out);
+  assert.match(res.out, /STOP: a rebase is in progress - it finishes with git rebase --continue/);
+  assert.equal(r.git('rev-parse', 'HEAD').out, head);
+});

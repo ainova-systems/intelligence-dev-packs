@@ -5,10 +5,12 @@
 //   node commit.mjs (-m <message> | -F <file>) [--] <path>...
 //
 // Ordinary commit: `git commit --only` of the named paths, so anything else staged stays out.
-// A merge, cherry-pick, revert or rebase in progress: git refuses a partial commit there, so the
+// A merge, cherry-pick or revert in progress: git refuses a partial commit there, so the
 // named paths are staged and the whole index is committed as the operation's commit - the merge
 // message git prepared when neither -m nor -F is given. A named path still holding a conflict
-// marker, or any path still unmerged, stops it before anything is staged or committed.
+// marker, or any path still unmerged, stops it before anything is staged or committed. A rebase in
+// progress stops it: a rebase finishes with `git rebase --continue`. A -F file is read from where
+// the script was started.
 //
 // Afterwards the commit's files against its first parent must equal the named paths (ordinary) or
 // the index it committed (operation); a difference is printed and exits 1, the commit kept.
@@ -17,16 +19,15 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, posix, relative } from 'node:path';
+import { isAbsolute, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const OPERATIONS = [
   ['MERGE_HEAD', 'merge'],
   ['CHERRY_PICK_HEAD', 'cherry-pick'],
   ['REVERT_HEAD', 'revert'],
-  ['rebase-merge', 'rebase'],
-  ['rebase-apply', 'rebase'],
 ];
+const REBASE = ['rebase-merge', 'rebase-apply'];
 const MARKER = /^(<{7}|>{7})( |$)/m;
 
 function git(args, { allowFail = false } = {}) {
@@ -61,11 +62,12 @@ export function parseArgs(argv) {
   return out;
 }
 
+const gitPathExists = (marker) => existsSync(git(['rev-parse', '--path-format=absolute', '--git-path', marker]).stdout.trim());
+
 // The operation in progress in this checkout, or null.
 export function operation() {
-  for (const [marker, name] of OPERATIONS) {
-    if (existsSync(git(['rev-parse', '--path-format=absolute', '--git-path', marker]).stdout.trim())) return name;
-  }
+  if (REBASE.some(gitPathExists)) return 'rebase';
+  for (const [marker, name] of OPERATIONS) if (gitPathExists(marker)) return name;
   return null;
 }
 
@@ -88,11 +90,13 @@ export function fromRoot(root, prefix, path) {
 
 function main(argv) {
   const { message, paths } = parseArgs(argv);
+  if (message[0] === '-F') message[1] = resolve(message[1]);
   const root = git(['rev-parse', '--show-toplevel']).stdout.trim();
   const prefix = git(['rev-parse', '--show-prefix']).stdout.trim();
   const named = [...new Set(paths.map((p) => fromRoot(root, prefix, p)))].sort();
   process.chdir(root);
   const op = operation();
+  if (op === 'rebase') throw new Error('a rebase is in progress - it finishes with git rebase --continue (git-resolve-conflicts), not a commit');
 
   let expected;
   if (op) {
@@ -115,7 +119,6 @@ function main(argv) {
   const missing = expected.filter((p) => !got.includes(p));
   const extra = got.filter((p) => !expected.includes(p));
   console.log(`committed ${sha}${op ? ` as the ${op} commit` : ''}: ${got.length} path(s)`);
-  if (op === 'rebase') console.log('the rebase is still in progress: git rebase --continue');
   if (missing.length || extra.length) {
     if (missing.length) console.error(`not in the commit: ${missing.join(', ')}`);
     if (extra.length) console.error(`in the commit but not meant: ${extra.join(', ')}`);
