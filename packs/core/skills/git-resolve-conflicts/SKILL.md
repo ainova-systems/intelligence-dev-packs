@@ -15,7 +15,7 @@ The result must preserve the intent of both sides, never just pick one. Invoke w
 4. Generated files - regenerate with the owning tool, never hand-merge output. Lockfiles - resolve the manifest, regenerate the lockfile with the package manager.
 5. Check the unmarked overlap: when both branches touched the same feature, verify the merged behavior, not only the conflict-marked files.
 6. Re-run the full gates (`dev-run-tests`) - a clean merge that fails tests is not resolved.
-7. Complete the operation (standard merge message, or `git rebase --continue`) and push fast-forward.
+7. Complete the operation and push fast-forward: a merge, cherry-pick or revert commits through `git-commit-push`, which commits the whole index as that operation's commit, and a sequence of several commits then goes on with `git cherry-pick --continue` or `git revert --continue` before the gates run again; a rebase continues with `git rebase --continue`.
 
 ## Verify
 
