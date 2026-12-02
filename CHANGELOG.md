@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The repository's own Intelligence project moved to Intelligence 0.30.1.
+
 ## [0.18.2] - 2026-11-17
 
 `git-merge-pr` requires every success factor on a human-driven pull request too, unless the owner waives them with `--skip-factors`.
