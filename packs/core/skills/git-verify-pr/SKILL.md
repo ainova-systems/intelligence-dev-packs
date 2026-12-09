@@ -36,7 +36,7 @@ Be the manual QA engineer the PR body asks for: run the steps it declares agains
 
 ## Digests
 
-The one definition of a digest of a pull request's text, for this stage, `git-review-pr` and every gate that compares one:
+The one definition of a digest of a pull request's text, for this stage, `git-review-pr` and every gate that compares one. A stage report takes both digests from `scripts/digest.mjs <pr>`, passing the profile's `verify_section`, `digest_exclude` and resolved `qa_checks` file (`--section`, `--exclude`, `--qa-checks`); a digest worked out by hand drifts from the gates that recompute it, and a fresh factor then reads as stale:
 
 1. Remove every block profile `digest_exclude` names. Its value lists blocks separated by `;`, each a start marker and an end marker in backticks, exactly as they appear in the body (so a marker cannot contain a backtick), joined by `..` - for a status block CI rewrites: ``digest_exclude: `<!-- ci-status:start -->` .. `<!-- ci-status:end -->` ``; `none` removes nothing. Remove each start marker through the next end marker, both included, every occurrence, scanning left to right and resuming after each removed end; a start with no end after it removes nothing. A status block CI rewrites in the body would otherwise change the digest on every run.
 2. Take the text named below as lines, join them with `\n`, and trim it.
