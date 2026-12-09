@@ -43,6 +43,13 @@ test('standing checks whose globs match a file join the steps digest, without th
   assert.ok(!globRegExp('docs/*.md').test('docs/sub/a.md'));
 });
 
+test('a standing check written in two paragraphs is read to its Why line, and one without a Why line to the next entry', () => {
+  const qa = ['- **`api/**`** - first paragraph', '', '  second paragraph', '  - *Why*: reason', '- **`web/**`** - no reason given', '', '## Other'].join('\n');
+  const [api, web] = qaEntries(qa);
+  assert.deepEqual(api.lines, ['- **`api/**`** - first paragraph', '', '  second paragraph']);
+  assert.deepEqual(web.lines, ['- **`web/**`** - no reason given']);
+});
+
 test('main reads the body from the forge, prints both digests, and passes the profile values through', () => {
   const calls = [];
   const out = [];

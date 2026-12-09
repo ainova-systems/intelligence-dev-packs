@@ -121,7 +121,8 @@ function leadGlobs(item) {
 }
 
 // The entries of a standing-checks file (`templates/dev-qa-checks.md`): each `- **`<glob>`...**`
-// item with its lines up to its *Why* line, the next entry, a heading or a blank line.
+// item from its glob line to the line before its *Why* line - or, without one, before the next entry
+// or heading - with trailing blank lines dropped.
 export function qaEntries(text) {
   const entries = [];
   let current = null;
@@ -129,12 +130,13 @@ export function qaEntries(text) {
     if (/^- \*\*/.test(l)) {
       current = { globs: leadGlobs(l), lines: [l] };
       entries.push(current);
-    } else if (current && (/^\s*- \*Why\*/.test(l) || /^#/.test(l) || !l.trim())) {
+    } else if (current && (/^\s*- \*Why\*/.test(l) || /^#/.test(l))) {
       current = null;
     } else if (current) {
       current.lines.push(l);
     }
   }
+  for (const e of entries) while (e.lines.length > 1 && !e.lines.at(-1).trim()) e.lines.pop();
   return entries;
 }
 
