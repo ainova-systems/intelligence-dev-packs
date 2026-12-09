@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `git-verify-pr` and `git-review-pr` take their steps and body digests from `git-verify-pr`'s new `scripts/digest.mjs` instead of working them out by hand, so a review no longer names a whole-body digest that the merge guard reads as a stale `ai:reviewed`.
+
 ## [0.18.3] - 2026-12-02
 
 `git-commit-push` completes a merge, cherry-pick or revert after its conflicts are resolved.
