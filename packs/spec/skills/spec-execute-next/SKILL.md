@@ -12,7 +12,7 @@ Orchestrator-of-orchestrators: select ONE ready item, delegate the whole executi
 
 1. **Preflight.** Run `git-to-base`: a dirty tree or a base it cannot fast-forward halts this run and is surfaced; never sweep foreign work into a task.
 2. **Inventory.**
-   - Candidates, by `spec.mjs status` (`spec-validate`): `approved` specs in the project's spec area (profile `specs_dir`; else detect) - the primary pool - plus `in-progress` specs with no open PR (to finish; finishing beats starting). Never `proposed` (unreviewed - the owner approves via `spec-approve` first), `completed`, `cancelled`, or `superseded`. Skip idea-collection notes without a concrete ticket-sized item.
+   - Candidates, by `spec.mjs status` (`spec-validate`): `approved` specs from `spec.mjs list --active` - the primary pool - plus `in-progress` specs with no open PR (to finish; finishing beats starting). Never `proposed` (unreviewed - the owner approves via `spec-approve` first), `completed`, `cancelled`, or `superseded`. A project queue may narrow this list with `--ready`. Always check approval separately.
    - In-flight work: `gh pr list --state open --json number,title,headRefName,labels,updatedAt`; per-PR file scope via `gh pr view <n> --json files --jq '.files[].path'`.
 3. **Select ONE.**
    - Value order: explicit priority marker - mid-flight spec with no open PR (finishing beats starting) - unblocks queued work - smaller effort at equal value. A focus-hint argument narrows the pool, never overrides the conflict gate.

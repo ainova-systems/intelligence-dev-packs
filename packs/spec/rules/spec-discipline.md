@@ -13,7 +13,11 @@ A spec makes AI output reviewable: review becomes output-versus-standard instead
 
 ## One change, two files, one key
 
-A spec is a folder `NNN-<slug>/` holding `NNN-requirements.md` (WHAT: EARS acceptance criteria, source, provenance) and `NNN-plan.md` (HOW: coverage, approach, checkboxed work steps). `NNN` is the folder's key (profile `spec_folder`): the next free number, or with `date-id` the creation date plus the tracker item id, `<yyMMdd>-<item id>` (the date alone when no item covers the change), which parallel branches cannot collide on. Both files carry the key, so ten open specs never produce ten identical editor tabs. **One item, one spec, for the life of the item**: when the source moves, a re-pull updates the spec in place; a revision never spawns a second folder - git already holds every past version.
+Both files carry a stable key. The default folder is `NNN-<slug>/` with `NNN-requirements.md` and `NNN-plan.md`. Profile `spec_folder` selects the next free number, `date-id` (key `<yyMMdd>-<item id>`, date alone without an item), or `date-slug` (the entire `<yyMMdd>-<slug>` folder name is the key). For dated keys, `spec_grouping` uses the key date for the year or quarter, even on a later move.
+
+Create under `specs_dir`. Search all active and archived roots first (`spec-validate`). A re-pull updates the same active spec in place. Keep archived, cancelled and superseded records as history. An ambiguous key needs an exact path.
+
+New intakes mark the requirements file `source_format: verbatim` and keep the original words under `## Source as captured`. The plan opens with numbered `## Requirements` and their sources. Without the marker, read the numbered requirements from the requirements file and keep the existing shape. All readers use this split, including approval and execution.
 
 A committed plan holds only what stays true after the commit: no uncommitted-file lists, branch distances, tool versions, line numbers or drifting counts.
 
@@ -21,7 +25,9 @@ A committed plan holds only what stays true after the commit: no uncommitted-fil
 
 Status is read from what exists, never written as a second answer to a question the files already answer, and `spec.mjs status` (`spec-validate`) is its one reader: requirements only = `requirements`; an open question standing, or any line under `## Open questions` that is not one = `blocked`; plan present, no open question = `planned`; work steps partially ticked = `in-progress`; all ticked = `completed`. One state cannot be read from artifacts - an abandoned spec looks exactly like one nobody started - so `cancelled` is written, with reason and date, and only by `spec-cancel`. Autonomous mode adds one more written signal, the owner's queue decision (`spec-approve`); see `spec-orchestration`.
 
-With profile `approval: explicit`, a supervised plan also needs the line `spec-approve` writes as the plan's last line, `approved: <name> <yyyy-mm-dd> <digest>`, the digest being `git hash-object` of the requirements file. While that digest matches, the plan reads `approved`; once the requirements move it reads `stale` until `spec-plan` replans, which removes the line.
+With profile `approval: explicit`, a supervised plan also needs the line `spec-approve` writes as the plan's last line, `approved: <name> <yyyy-mm-dd> <digest>`, using `spec.mjs digest <spec>`. It binds the source and derived requirements for verbatim intake and keeps the original `git hash-object` of the requirements file for legacy specs. While that digest matches, the plan reads `approved`; once the requirements move it reads `stale` until `spec-plan` replans, which removes the line.
+
+Optional plan frontmatter `queue: ready` signals availability to a project's picker. It never grants approval or changes `spec.mjs status`. The mode's approval and question checks still apply.
 
 ## Questions
 

@@ -1,6 +1,6 @@
 ---
 name: spec-validate
-description: "Fact-checks a planned spec against the repository before execution and turns each gap into an open question that may re-block. Read-only on code."
+description: "Fact-checks a plan against the repository and its source. Returns errors to planning and leaves decisions for the developer. Read-only on code."
 argument-hint: "<spec folder or slug>"
 agent: spec-architect
 context: fork
@@ -9,27 +9,32 @@ background: false
 
 # Validate a Plan
 
-The pre-execution critic, read as a fresh reader with nothing to defend. A plan is written from what the author believed; this skill re-checks what the repository actually says, because the cheapest place to catch a wrong plan fact is before a subagent builds on it. Recommended between planning and execution; mandatory when the plan is older than the branch it will run on.
+The pre-execution critic, read as a fresh reader with nothing to defend. A plan is written from what the author believed; this skill re-checks what the repository actually says, because the cheapest place to catch a wrong plan fact is before a subagent builds on it. Run after planning and again when the plan predates its execution branch.
 
 ## The spec script
 
-`scripts/spec.mjs` in this skill decides every mechanical fact about a spec, so no skill decides one by reading. `status` prints the one state, read from the files and profile `approval` and `execution_mode`. `check` lists what is wrong with the plan: a section missing or out of order; an approval line, a written `status:`, a step or a question line out of shape; an executor that does not exist or cannot write; a cited path that does not resolve; a coverage cell that names nothing real; a repeated number or a dependency cycle; a line lost since the plan's last commit; and what the project's own module, profile `spec_checks`, adds. `open-questions`, `delivered`, `move-question` and `replace-section` are the rest. Every spec skill runs it from the repository root as `node <spec pack>/skills/spec-validate/scripts/spec.mjs <command>`, `<spec pack>` being `.intelligence/packages/@ainova-systems/spec` after a package install; its header gives the usage.
+Run `node <spec pack>/skills/spec-validate/scripts/spec.mjs <command>` from the repository root. An installed pack lives in `.intelligence/packages/@ainova-systems/spec`. The script header lists all commands.
+
+- `resolve <key>` prints one repository-relative path or refuses ambiguity. Pass a folder or file path to disambiguate. Lookup spans profile `specs_dir`, `spec_active_dirs` and `spec_archive_dirs`, including flat, yearly and quarterly layouts.
+- `list` prints those folders. `--active` excludes archives. `--feature <slug>` matches plan frontmatter `feature`, falling back to the requirements file. `--ready` matches plan `queue: ready`. Filters combine. Queue selection always checks `status` separately.
+- `status <spec>` reads the execution state per `spec-discipline`. `digest <spec>` supplies the approval footer. `check <spec>` checks structure, attribution fields, coverage, executors, paths, question dependencies, lost history and profile `spec_checks`.
 
 ## Steps
 
-1. **Read the spec cold**: requirements and plan end-to-end, no prior context assumed. Then run `spec.mjs check <spec>`; each problem it prints is a `[plan error]` (step 4).
+1. **Read the spec cold.** Follow `spec-discipline` to find the requirements. For a verbatim intake, compare each `Source:` reference and claim with the captured words. Flag unsupported additions and omissions. Then run `spec.mjs check <spec>`; each problem it prints is a `[plan error]` (step 4).
 2. **Re-check every plan fact against the tree**:
    - Open every cited sibling and precedent path - does it exist, does it show what the plan claims, and is it current rather than retired?
    - Re-run the reuse and impact checks the plan's approach rests on (grep the named symbols, confirm the dependents list).
    - Confirm every named rule and command resolves, and that each step's executor covers the files it touches; `check` has confirmed only that it exists and can write.
    - Where the plan states a behavior of the current system, verify it in code, not in docs.
 3. **Re-derive the coverage both ways**: every requirement maps to a step or an open question; every step traces back to a requirement or is named setup/infrastructure. Every behavior a step adds traces to a requirement, a `Precedents:` line or a `Defaults:` line. An orphan in either direction, and an untraced behavior, is a finding.
-4. **Each gap becomes a new `## Open questions` entry** in the three-part shape (`spec-discipline`), which may move the spec back to `blocked`. A gap the repository decides - a wrong path or executor, a check that needs a later step, a behavior a precedent or requirement settles - starts with `[plan error]` and states the fix its evidence decides; the rest are decisions. Never fix the plan silently: `spec-plan` fixes a plan error, and the developer decides the rest through `spec-answer`.
-5. **Report** (`dev-working-with-people`): executable with the evidence, or blocked with the questions listed. A clean pass states what was re-checked, not just "looks good".
+4. **Route each new finding once.** Record it in `## Open questions` with a stable number. Mark a fact the repository settles `[plan error]` with the evidence and required correction. A choice the repository leaves open is a decision in the `spec-discipline` shape.
+5. **Return errors directly to planning.** The caller sends the numbered errors to `spec-plan`, which corrects the plan and records each fix under `## Answered questions` with `Answer:` and `Changed:`. The caller then runs a fresh validation. Allow at most two correction rounds per planning run. For each remaining gap replace the error marker with a decision, keeping its number, evidence and options. A failing mechanical check still blocks execution.
+6. Report the checked evidence and outstanding decisions to the caller. Only decisions reach the developer through `spec-answer`.
 
 ## Verify
 
-- `spec.mjs check` ran and each problem it printed is a `[plan error]`; every cited sibling and precedent was opened; the coverage was re-derived in both directions; every finding is a question in the spec, not a note in the chat.
+- `spec.mjs check` ran and coverage was checked against the source in both directions. Each error has a numbered route back to planning or a recorded answer. The final report names every remaining decision.
 
 ## Scope / hand-off
 

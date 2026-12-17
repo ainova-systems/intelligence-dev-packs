@@ -1,6 +1,6 @@
 ---
 name: spec-create
-description: "Turns a stated task or captured brief into a spec's requirements when no tracker item covers it, then hands to spec-plan. Tracker intake is spec-pull."
+description: "Captures a brief verbatim for planning when no tracker item covers the task. Tracker intake is spec-pull."
 argument-hint: "<task description, brief, or feature name>"
 ---
 
@@ -10,7 +10,7 @@ The manual intake, for a change no tracker item covers: something settled in a c
 
 It produces `NNN-requirements.md` and hands to `spec-plan`, which writes the plan beside it - the same second half `spec-pull` hands to, so the chain reads identically whichever intake ran.
 
-This skill both **creates** a new spec and **updates** an existing one (re-scope when requirements change): in update-mode, re-read the current requirements, apply the delta, and keep a one-line history note.
+For a scope update, append the new words with attribution to the existing capture. Keep earlier answers and the spec key. A legacy spec keeps its original format (`spec-discipline`).
 
 ## Resolve the docs structure (profile, then learn, then default)
 
@@ -23,20 +23,19 @@ If the project has no docs substrate yet (no `model.md` / `features/` / `specs/`
 ## Steps
 
 1. **Deep learning first.** Read the feature doc for the touched area (`features_dir`), the project rules, the decision records, and the closest shipped sibling spec end-to-end. Note rules the request might contradict - rules win; flag conflicts now.
-2. **Grill the owner (when scope is ambiguous).** Interview relentlessly until shared understanding - one question at a time, asked as `dev-working-with-people` asks one, in the `spec-discipline` question shape: sourced options with a recommended answer inferred from code and docs, an explicit "keep it open", and room for the owner's own answer. Walk the decision tree dependencies-first. Grill rules:
+2. **Capture the source.** Search `spec.mjs list` (`spec-validate`) before allocating a key per `spec-discipline`. For a new spec write `source_format: verbatim` in `NNN-requirements.md` frontmatter. Under `## Source as captured` keep the exact brief and interview exchange, attributed to their speakers.
+3. **Clarify ambiguous scope.** Ask one question at a time in the `spec-discipline` shape, dependencies first. Follow `dev-working-with-people`.
    - A question the codebase or docs can answer is answered there, never asked.
    - Sharpen fuzzy terms against the project's glossary/domain model; surface code-vs-statement contradictions immediately.
    - Stress-test domain relationships with concrete edge-case scenarios that force precise boundaries.
-   - **Checkpoint after every answer** into the spec draft files - the spec, not the conversation, is the source of truth.
-   - Unanswerable item - record it under `## Open questions` with its owner and move on; don't stall.
+   - **Checkpoint every answer** verbatim in the capture with the question it answers.
+   - Preserve an unanswered question as asked, naming its owner for planning.
    - Clear, small scope - skip the grill and say so.
-3. **Write `NNN-requirements.md`.** Acceptance criteria in EARS form (`WHEN <event> THE SYSTEM SHALL <response>`), narrowed to this change. Durable behavior stays in the feature doc; this file holds only the delta. **Keep the source verbatim under `## Source as captured`**: a board task can be re-read, a chat cannot, and a summary there is a spec whose requirements can never be traced back.
-4. **Cross-link.** Requirements point to the feature-doc section they narrow. Open business questions stay in the feature doc; the spec tracks only this change. Decisions that crystallised during the grill and pass the ADR gate go to `spec-decision`.
-5. **Hand to `spec-plan`.** Quality pass first: no class names or code in requirements, criteria testable, every grill answer persisted in the file rather than left in the conversation. Then state the requirements path plus a short summary, leading with any open questions, and continue into `spec-plan` - the requirements alone are not executable, and `spec-execute` refuses without a plan.
+4. **Hand to `spec-plan`** with the feature doc and unresolved points. It derives requirements, records questions and maps coverage. Decisions that pass the ADR gate go to `spec-decision`.
 
 ## Verify
 
-- The spec folder holds `NNN-requirements.md` carrying the folder's key; every criterion is testable and traceable to the captured source; open questions use the three-part shape; the run ends by naming `spec-plan` as the next step.
+- The capture holds the brief and each answer word for word. The plan traces each requirement to a source and records remaining decisions.
 
 ## Scope / hand-off
 

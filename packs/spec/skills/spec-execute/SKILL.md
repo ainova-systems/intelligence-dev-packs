@@ -6,35 +6,37 @@ argument-hint: "<spec folder or plan file path> [a fix in your own words]"
 
 # Execute a Spec
 
-Orchestrate a planned spec to done. **You delegate; subagents write code.** Your leverage is prompt quality, sibling references, and consistency gates - not hand-writing code.
+Delegate each testable slice to a subagent with its precedents and checks.
 
-**Given a fix in the developer's words**, the run is for that fix (`spec-orchestration` > Where a finding goes): an in-scope fix becomes a new unticked work step, or a `## Corrections` line when it reworks a ticked one, and runs through Phase C even on a finished plan; text that changes scope or arrives after the merge stops and takes its route there.
+For an in-scope fix, add an unticked step or record rework of a ticked step in `## Corrections`. Run Phase C even on a finished plan. Route scope changes and post-merge work per `spec-orchestration`.
 
 ## Prime directive - consistency
 
-The spec is the contract. Two sessions executing the same spec must produce convergent output, through the pointers `spec-orchestration` > Delegate by pointers defines, never orchestrator-authored instructions. Speed and creative variants are bugs.
+Use the pointers in `spec-orchestration` > Delegate by pointers so every executor reads the same contract.
 
 ## Preconditions (refuse, don't work around)
 
-Checked on the spec's branch, entered first (Phase B, steps 1-3).
+Check on the spec's branch after Phase B, steps 1-3. Resolve the spec by key or exact path and confirm it is in `spec.mjs list --active`. Archived specs are history. A queue marker never waives these checks.
 
 - **The spec is ready for its mode**: `spec.mjs status <spec>` (`spec-validate`) reads `approved` or `in-progress`, or `planned` in supervised mode with the default `approval: implicit`, or `completed` when a fix is given; and `spec.mjs check <spec>` prints `check: ok`. `blocked` stops the whole run, the refusal naming each question `spec.mjs open-questions` lists, and `spec-answer` is the path; `stale` goes to `spec-plan`; any other `planned`, and `proposed`, go to `spec-approve`. An ambiguity that can be resolved is not a question; it is unfinished work.
 - Clean tree (`git status --porcelain`), apart from the spec's own files and, in supervised mode, the uncommitted work of its ticked steps; anything else dirty - stop and surface, never sweep foreign work in.
 
 ## Phase A - Deep learning (never skip)
 
-1. Read the spec end-to-end (requirements + plan), multiple passes. Read the feature doc it changes.
+1. Read both files, locating the requirements per `spec-discipline`. Compare the plan with the captured source. Read the feature doc it changes.
 2. Read the project rules and the profile (branch model, verification commands, PR platform, `execution_mode`).
 3. Inventory precedents: for every element in the plan, pin the concrete path its `Precedents:` line names. An element with no line, or a `none` no answered decision covers, is a plan error - halt and name `spec-plan`; never improvise a new pattern.
 4. Reconcile plan vs reality: stubs already wired, helpers that already exist, rules the plan contradicts (rules win - flag and override).
 
 ## Phase B - Enter the spec's branch
 
-The one definition of entering a spec's branch; other spec skills run steps 1-3 as written here. The branch is `<prefix><spec-slug>`, `<prefix>` being the profile `branch_prefixes` entry an existing branch for the spec carries, else the first; `<base>` is the integration branch when one is set, else the default branch. One spec = one branch.
+Other spec skills use steps 1-3 here. Use the integration branch as `<base>`, else the default. For a supervised item with an existing pull request, use the pull request's actual head branch, including a draft reservation. Confirm the item, repository, target and open state on the forge. Stop on ambiguous matches, a foreign head, a protected branch or another run's claim. Never create a replacement branch for a missing pull request head.
+
+Without a pull request, reuse the spec's existing branch or name it `<prefix><spec-slug>` with the first profile `branch_prefixes` entry.
 
 1. `git fetch origin`. On another branch, uncommitted work other than the spec's own files stops here, naming the files.
 2. **The branch exists**, locally or as `origin/<branch>`: `git switch <branch>`, then `git merge --ff-only origin/<branch>` when the remote has it. A fast-forward git refuses stops the run, naming both tips; never reset, rebase or merge past it.
-3. **It exists nowhere**: `git switch <base> && git merge --ff-only origin/<base> && git switch -c <branch>`. A skill that only reads or approves the spec stops here instead: the spec was never pushed.
+3. **New branch, no pull request**: `git switch <base> && git merge --ff-only origin/<base> && git switch -c <branch>`. Only the creating skill takes this step. Read and approval flows stop on a missing branch.
 4. `autonomous` mode only: set the spec's `status: in-progress` (the queue reads written status; in `supervised` mode status is read from the ticked steps and nothing is written).
 
 ## Phase C - Execute (parallel subagents)
@@ -63,7 +65,7 @@ Apply every needed doc update automatically (via `spec-document` conventions) so
 
 **`autonomous`**, or **`supervised`** with `execute_through: pr`, where the developer's go-ahead to this skill is the one yes for the commits, the PR and finalize:
 
-1. Commit Phase D's doc and plan updates via `git-commit-push`, so finalize never meets a dirty plan. Push, then open the PR via `git-open-pr` - it resolves the target, fills the project's own template when one exists, else the pack default, and refuses to leave the verification section empty.
+1. Commit Phase D's doc and plan updates via `git-commit-push`, so finalize never meets a dirty plan. Push, then run `git-open-pr` to refresh the same pull request or open one if absent. For a reused pull request confirm the same number, head and base. Leave archival for `spec-close` after merge.
 2. Run `git-finalize-pr` - it drives the rounds until CI is green and every success factor the project declares holds on one head commit (`git-verify-pr`, `git-review-pr`), then hands to `git-complete-pr` for the threads and the one outcome. A stage that fails sends the PR back into a round; it never ends "green but unverified".
 3. Report (`dev-working-with-people`): PR URL, outcome label, the factors present, anything that needs the owner. Never merge. Final close (`spec-close`) runs after the owner accepts and the PR merges, not here.
 
