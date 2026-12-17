@@ -554,16 +554,37 @@ function specRoots(root, profile) {
   return roots;
 }
 
+// Compare directory identities so case variants, junctions and symlinks share the archive boundary.
+function archiveGuard(root, roots) {
+  const identity = (dir) => {
+    const { dev, ino } = statSync(dir, { bigint: true });
+    return `${dev}:${ino}`;
+  };
+  const archives = new Set();
+  for (const [dir, archived] of roots) {
+    const path = join(root, dir);
+    if (archived && isDir(path)) archives.add(identity(path));
+  }
+  function inside(path) {
+    for (let dir = path; ; dir = dirname(dir)) {
+      if (archives.has(identity(dir))) return true;
+      if (dirname(dir) === dir) return false;
+    }
+  }
+  return (path) => archives.size > 0 && (inside(path) || inside(realpathSync.native(path)));
+}
+
 // Only date groups are structural. A project may also name a nested archive as its own root.
 function folders(root, roots, { activeOnly = false, key } = {}) {
   const found = new Set();
+  const inArchive = archiveGuard(root, roots);
   function look(dir) {
-    if (!isDir(dir)) return;
+    if (!isDir(dir) || (activeOnly && inArchive(dir))) return;
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const path = join(dir, entry.name);
       const rel = posix(relative(root, path));
-      if (roots.has(rel)) continue;
+      if (roots.has(rel) || (activeOnly && inArchive(path))) continue;
       if (/^\d{4}(-Q[1-4])?$/.test(entry.name)) look(path);
       else {
         const match = (name) => !key || entry.name === key || name === `${key}-requirements.md` || name === `${key}-plan.md`;
@@ -686,7 +707,8 @@ export async function main(argv, root = process.cwd()) {
   }
   if (command === 'move-question' || command === 'replace-section') {
     if (!more[0] || !opts.from) throw new Error(USAGE);
-    if ([...specs].some(([dir, archived]) => archived && spec.dir.startsWith(`${dir}/`))) throw new Error(`archived spec ${spec.dir} is read-only`);
+    const inArchive = archiveGuard(root, specs);
+    if (inArchive(join(root, spec.dir)) || inArchive(join(root, spec.planPath))) throw new Error(`archived spec ${spec.dir} is read-only`);
     const input = readFileSync(resolve(root, opts.from), 'utf8');
     const number = Number(more[0]);
     if (command === 'move-question' && !(Number.isInteger(number) && number > 0)) throw new Error(`${more[0]} is not a question number`);

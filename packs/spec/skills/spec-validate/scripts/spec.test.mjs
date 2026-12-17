@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -289,6 +289,24 @@ test('verbatim intake requires attributed requirements with matching coverage in
     'requirement 2 has no coverage row',
     'coverage row 3 names no requirement',
   ]);
+});
+
+test('archive protection follows alternate path spellings and directory links', (t) => {
+  const { dir, write, spec } = repo(t, '- spec_active_dirs: alias\n- spec_archive_dirs: history\n');
+  const archived = 'history/002-old';
+  write(archived + '/002-plan.md', plan());
+  write('changed.md', 'Changed approach\n');
+  symlinkSync(join(dir, 'history'), join(dir, 'alias'), 'junction');
+  symlinkSync(join(dir, 'doc/specs/001-export'), join(dir, 'history/link'), 'junction');
+  const paths = ['alias/002-old', 'history/link'];
+  if (existsSync(join(dir, 'History/002-old'))) paths.push('History/002-old');
+  for (const path of paths) {
+    const result = spec('replace-section', path, 'Approach', '--from', 'changed.md');
+    assert.match(result.err, /archived spec .* is read-only/, path);
+    assert.equal(result.code, 2);
+  }
+  assert.equal(spec('list', '--active').out, 'doc/specs/001-export\n');
+  assert.equal(readFileSync(join(dir, archived, '002-plan.md'), 'utf8'), plan());
 });
 
 test('resolve and list find exact keys and feature history in active and archived roots, including date groups', (t) => {
