@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-17
+
+Specs can be grouped by year.
+
 ### Added
 
 - Profile `spec_grouping: yearly` nests specs as `docs/specs/<yyyy>/<key>-<slug>/`, and `spec.mjs` finds a spec by its key inside a year folder as it does inside a quarter folder.
