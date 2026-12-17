@@ -531,7 +531,7 @@ export function resolveSpec(root, arg, specsDir = 'docs/specs') {
         const path = join(d, name);
         if (!isDir(path)) continue;
         if (name === arg || name.startsWith(`${arg}-`)) found.push(path);
-        else if (/^\d{4}-Q[1-4]$/.test(name)) look(path);
+        else if (/^\d{4}(-Q[1-4])?$/.test(name)) look(path);
       }
     };
     look(join(root, specsDir));

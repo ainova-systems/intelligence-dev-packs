@@ -109,7 +109,7 @@ description: Project-specific configuration consumed by the intelligence-dev-pac
 ## Documentation
 
 - specs_dir: docs/specs             <!-- change specs: NNN-<slug>/ with NNN-requirements.md + NNN-plan.md -->
-- spec_grouping: flat               <!-- flat | quarterly (docs/specs/<yyyy>-Q<n>/NNN-<slug>/) -->
+- spec_grouping: flat               <!-- flat | quarterly (docs/specs/<yyyy>-Q<n>/NNN-<slug>/) | yearly (docs/specs/<yyyy>/NNN-<slug>/) -->
 - execution_mode: supervised        <!-- supervised (execution ends unstaged; developer runs the git flow) | autonomous (approve queue, milestone commits, outcome-labeled PR) -->
 - approval: implicit                <!-- supervised mode: implicit (a plan with no open question is the approval) | explicit (spec-approve writes an approval line bound to the requirements digest; a replan removes it) -->
 - execute_through: none             <!-- supervised mode: none (execution ends uncommitted) | pr (the go-ahead to spec-execute also covers the commits, the pull request and git-finalize-pr) -->

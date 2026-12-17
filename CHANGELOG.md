@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Profile `spec_grouping: yearly` nests specs as `docs/specs/<yyyy>/<key>-<slug>/`, and `spec.mjs` finds a spec by its key inside a year folder as it does inside a quarter folder.
+
 ## [0.18.4] - 2026-12-09
 
 `git-verify-pr` and `git-review-pr` take their digests from a script, so a fresh factor no longer reads as stale.
