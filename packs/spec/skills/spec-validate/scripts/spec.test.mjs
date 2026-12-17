@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkPlan, itemRefPattern, lostLines, manifestSources, moveQuestion, openQuestions, parseProfile,
-  replaceSection, specStatus,
+  replaceSection, resolveSpec, specStatus,
 } from './spec.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./spec.mjs', import.meta.url));
@@ -220,6 +220,23 @@ test('the layer sources and the profile are read from their files', () => {
   const manifest = 'project:\n  name: "x"\nsources:\n  rules:\n    - "intelligence/rules"  # own\n  skills:\n    - ".intelligence/packages/@a/core/skills"\n    - "@a/spec/skills"\n    - core:skills\ntargets:\n  claude: { enabled: true }\n';
   assert.deepEqual(manifestSources(manifest), { rules: ['intelligence/rules'], agents: [], skills: ['.intelligence/packages/@a/core/skills', '@a/spec/skills', 'core:skills'] });
   assert.deepEqual(parseProfile('## Docs\n\n- specs_dir: doc/specs   <!-- where -->\n- approval: explicit\n'), { specs_dir: 'doc/specs', approval: 'explicit' });
+});
+
+test('a spec is found by its key in a flat, a quarter or a year folder', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'spec-groups-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const make = (folder, key) => {
+    mkdirSync(join(root, 'docs/specs', folder), { recursive: true });
+    writeFileSync(join(root, 'docs/specs', folder, `${key}-requirements.md`), '# R\n');
+  };
+  make('001-flat', '001');
+  make('2026-Q4/002-quarter', '002');
+  make('2026/261217-57-yearly', '261217-57');
+  make('notes/003-elsewhere', '003');
+  assert.equal(resolveSpec(root, '001').key, '001');
+  assert.equal(resolveSpec(root, '002').key, '002');
+  assert.equal(resolveSpec(root, '261217-57').key, '261217-57');
+  assert.throws(() => resolveSpec(root, '003'), /no spec 003/);
 });
 
 test('the script sets an exit code and never calls process.exit', () => {
