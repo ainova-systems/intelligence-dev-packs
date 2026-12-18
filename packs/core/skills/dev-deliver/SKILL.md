@@ -61,7 +61,7 @@ Its own context, so the rounds' CI logs, fixes and stage reports stay out of the
 
 ## Phase D - Release (main session)
 
-1. `git-create-release` runs on the release gate.
+1. `git-create-release` runs on the release gate, the one release question `git-merge-pr` leaves to this run.
 2. Its own owner gate - the pending-step checklist, the tag confirmation - is about facts discovered at release time, so an upfront release approval never answers it; reaching it is not a stall.
 3. Closing report: the goal as captured, each acceptance criterion against its observed result, the pull request, the merge commit and the tag.
 

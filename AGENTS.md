@@ -153,11 +153,11 @@ Three words a report uses only for the states defined here; in any other state i
 
 - **Accept-ready**, for every pull request, a human-driven one included: `git-finalize-pr` ended it at `ai:completed` with every declared factor fresh at head (*Success factors* below). CI green is necessary, never sufficient. No report calls a pull request ready or asks the owner to merge it in any other state.
 - **Delivered**: a task or feature is delivered only through `dev-deliver`'s closing report.
-- **Released**: after every merge to the default branch the owner is asked whether to release (`git-create-release`). A release the owner authorized before the merge runs right away instead.
+- **Released**: after every merge to the default branch, other than the release's own change-set, the owner is asked whether to release (`git-create-release`). A release the owner authorized before the merge runs right away instead.
 
 ## Autonomous PR labels
 
-A run with no human in the loop between task and PR labels its PR, so a human triages at a glance and merge gating can key off it. Two kinds, never interchangeable, and each label has exactly one writer. A human-driven PR carries no state label until `git-finalize-pr` takes it, and every gate skips the state checks for it, which never makes it ready. Its success factors are required exactly as on any other PR - a stage run on it adds its factor like anywhere else - and only the owner waives one, explicitly and for one merge (`git-merge-pr --skip-factors`); an accept alone never does, because it says the change may land, not that nobody needs to judge it. How the labels are written and read - the stage report, a state change, a refusal, freshness, the forge - is `git-pr-labels` (core's `references/git-pr-labels.md`).
+A run with no human in the loop between task and PR labels its PR, so a human triages at a glance and merge gating can key off it. Two kinds, never interchangeable, and each label has exactly one writer. A human-driven PR carries no state label, and every gate skips the state checks for it - its owner may merge it, but no report calls it ready. Its success factors are required exactly as on any other PR - a stage run on it adds its factor like anywhere else - and only the owner waives one, explicitly and for one merge (`git-merge-pr --skip-factors`); an accept alone never does, because it says the change may land, not that nobody needs to judge it. How the labels are written and read - the stage report, a state change, a refusal, freshness, the forge - is `git-pr-labels` (core's `references/git-pr-labels.md`).
 
 **State** - exactly one at a time, written by the actor doing the work:
 

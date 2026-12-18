@@ -6,7 +6,7 @@ argument-hint: "[pr number] [--skip-factors]"
 
 # Merge the PR
 
-Take an accepted, merge-ready PR across the finish line. Deliberately non-diagnostic: it fixes nothing - if any guard fails it STOPS and names the companion skill. Fail-fast applies to every step: an error, an unexpected state, or `gh` opening an interactive prompt means stop, surface the exact output, act no further.
+Take an accepted PR across the finish line. Deliberately non-diagnostic: it fixes nothing - if any guard fails it STOPS and names the companion skill. Fail-fast applies to every step: an error, an unexpected state, or `gh` opening an interactive prompt means stop, surface the exact output, act no further.
 
 ## Guards (STOP on any failure)
 
@@ -29,13 +29,13 @@ Take an accepted, merge-ready PR across the finish line. Deliberately non-diagno
 4. Delete the local branch per profile `delete_local_branch` (default: true), only after steps 2-3 confirmed the merge. The authoritative "merged" signal is the confirmed PR `state == MERGED`, not git ancestry: a `squash` or `rebase` merge rewrites the commits, so the feature branch is NOT an ancestor of the base and `git branch -d` refuses with "not fully merged". Use `-d` after a `merge`-method merge; use `-D` after `squash` / `rebase` - safe precisely because the merge was confirmed first.
 5. **Post-merge hook (optional).** If profile `post_merge` is set, run it now (e.g. regenerate committed generated outputs so the base is not left stale) - on failure STOP and report; never leave the base half-updated.
 6. **Spec close (optional, spec-driven projects).** If a spec/plan drove this change, close it now so its status and docs reflect the merge - hand off to `spec-close`. Projects without the spec pack skip this step.
-7. Report: merge commit SHA, base state, cleanup done, factors waived by `--skip-factors` (if any), post-merge hook result (if any), spec closed (if any). After a merge to the default branch it ends with the release (`git-workflow` > Ready, delivered, released): a release the owner authorized before the merge is handed to `git-create-release` now, otherwise the report asks the owner whether to release. A caller that runs the release itself (`dev-deliver`) asks or runs it in its place.
+7. Report: merge commit SHA, base state, cleanup done, factors waived by `--skip-factors` (if any), post-merge hook result (if any), spec closed (if any). After a merge to the default branch it ends with the release (`git-workflow` > Ready, delivered, released): a release the owner authorized before the merge is handed to `git-create-release` now, otherwise the report asks the owner whether to release. A caller that owns the release - `dev-deliver`, or `git-create-release` merging its own change-set - takes that step in its place.
 
 ## Verify
 
 - PR state `MERGED`; the base contains the merge commit; local branch gone; clean tree on the base.
 - Every declared factor was fresh at the merged head, or the report names it as waived by `--skip-factors`.
-- After a merge to the default branch, the report ends with the release question, or `git-create-release` was started on an authorization given before the merge.
+- After a merge to the default branch, the report ends with the release question, or `git-create-release` was started on an authorization given before the merge, or the caller that owns the release took that step.
 
 ## Scope / hand-off
 
