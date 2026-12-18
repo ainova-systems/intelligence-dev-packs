@@ -75,7 +75,9 @@ A project without the spec pack still uses `core` standalone - the git/PR/review
 
 With it, the flow runs in one of two execution modes (profile `execution_mode`):
 
-**Supervised (default)** - the developer stays in the loop. Intake pulls a tracker item into requirements (`spec-pull`, read-only against the tracker) or captures a taskless brief (`spec-create`), and `spec-plan` writes the plan beside them - the same second half whichever intake ran. The plan opens with a requirements-coverage table - every requirement maps to the step that delivers it or to the open question that blocks it - and an open question blocks execution, never planning (`spec-validate` fact-checks the plan against the repo and may raise more; `spec-answer` then resolves them). Status is read from the artifacts, never written: a plan with no open question is the approval. `spec-execute` runs the plan via parallel subagents and ends with changes **uncommitted** on the feature branch, for the developer to review and ship with the git skills.
+**Supervised (default)** - `spec-pull` copies the tracker description and comments verbatim with attribution. `spec-create` captures a brief and answers the same way. Following the [intake decision](docs/decisions/261107-intake-copies-tracker-text-verbatim.md), `spec-plan` writes numbered requirements with sources and maps each to a step or question. `spec-validate` sends repository errors back to planning. `spec-answer` handles decisions. Older specs keep their requirements in the original file.
+
+A plan with no open question authorizes supervised work by default. `spec-execute` leaves the changes uncommitted on the feature branch. Projects can require explicit approval or continue through a pull request. The [spec pack](packs/spec/README.md) describes lookup and project-owned archival.
 
 **Autonomous** - the owner touches the work at three gates; everything between runs unattended.
 

@@ -2,6 +2,10 @@
 // The mechanical side of a spec (spec-discipline), so every state a skill acts on and every plan
 // shape a check can decide is decided by this file, never by reading. Run from the repository root:
 //
+//   spec.mjs resolve <spec>            the repository-relative folder, including archived specs
+//   spec.mjs list [--active] [--feature <name>] [--ready]
+//                                      matching folders, one per line; ready filters queue metadata only
+//   spec.mjs digest <spec>             the digest for the explicit approval footer
 //   spec.mjs status <spec>             one state: requirements | blocked | stale | planned | proposed |
 //                                      approved | in-progress | completed | cancelled | superseded by <key>
 //   spec.mjs check <spec>              the plan's mechanical problems, one per line; exit 1 when any
@@ -17,16 +21,16 @@
 //                                      replaces the body of the plan's one "## <heading>" with the file
 //
 // <spec> is a spec folder, one of its two files, or a key or folder name looked up under profile
-// specs_dir. The profile is dev-project-profile.md in a rules source of intelligence.yaml, else in
-// intelligence/rules/. It supplies specs_dir, approval, execution_mode, tracker_item_ref and
-// spec_checks: a project module whose default export, (spec) => string[], adds the stack's own
-// problems to check. spec holds dir, key, requirements and plan.
+// specs_dir, spec_active_dirs and spec_archive_dirs. The profile is dev-project-profile.md in a rules
+// source of intelligence.yaml, else in intelligence/rules/. It supplies approval, execution_mode,
+// tracker_item_ref and spec_checks: a project module whose default export, (spec) => string[],
+// adds the stack's own problems to check. spec holds dir, key, requirements and plan.
 //
 // Exit codes: 0 done; 1 problems found; 2 refused (bad arguments, no such spec, git could not answer).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const PLAN_SECTIONS = ['Requirements coverage', 'Approach', 'Work steps', 'Open questions', 'Answered questions', 'Corrections', 'Review findings'];
@@ -173,7 +177,7 @@ function written(spec) {
   return value.match(WRITTEN)?.[1] ?? null;
 }
 
-// `digest` returns the requirements file's current digest (git hash-object); it is asked only when
+// `digest` covers the source and, for verbatim intake, the plan's requirements. It is asked only when
 // the plan carries an approval line.
 export function specStatus(spec, { approval = 'implicit', mode = 'supervised', digest = () => null } = {}) {
   const kind = written(spec);
@@ -263,7 +267,7 @@ export function checkPlan(spec, { exists, skillExists, agentWrites, remotes = ['
   const { plan } = spec;
   const problems = [];
   if (spec.requirements == null) problems.push(`no ${spec.key}-requirements.md beside the plan`);
-  if (spec.dir && !spec.dir.split('/').at(-1).startsWith(`${spec.key}-`)) problems.push(`the folder ${spec.dir} does not start with its files' key ${spec.key}`);
+  if (spec.dir && basename(spec.dir) !== spec.key && !basename(spec.dir).startsWith(`${spec.key}-`)) problems.push(`the folder ${spec.dir} does not start with its files' key ${spec.key}`);
   problems.push(...sectionProblems(plan));
 
   const doc = layout(plan);
@@ -330,6 +334,23 @@ export function checkPlan(spec, { exists, skillExists, agentWrites, remotes = ['
       if (kind === 'question' && !count.has(n)) problems.push(`requirement ${requirement}: question ${n} is under neither "## Open questions" nor "## Answered questions"`);
     }
     for (const ref of moved) if (!itemRef.test(ref)) problems.push(`requirement ${requirement}: "moved to ${ref}" is not a tracker item reference in the profile's tracker_item_ref form`);
+  }
+  if (frontmatter(spec.requirements).source_format === 'verbatim') {
+    // Older captures also used the source heading. Only an explicit marker changes the contract.
+    if (!/^## Source as captured\r?\n\s*\S/m.test(spec.requirements)) problems.push('no text under "## Source as captured" in the requirements file');
+    const headings = doc.headings.filter((h) => h.name === 'Requirements');
+    if (headings.length !== 1 || doc.headings[0]?.name !== 'Requirements') problems.push('a verbatim intake needs one "## Requirements" section first in the plan');
+    const { questions: requirements, malformed: stray } = questionList(section(plan, 'Requirements'));
+    for (const line of stray) problems.push(`"## Requirements" holds an unnumbered requirement: ${line}`);
+    if (!requirements.length) problems.push('no numbered requirements in the plan');
+    const ids = new Set();
+    for (const { number, fields } of requirements) {
+      if (!fields.source) problems.push(`requirement ${number} has no "Source:" line`);
+      if (ids.has(number)) problems.push(`requirement ${number} is numbered twice`);
+      ids.add(number);
+      if (!seen.has(String(number))) problems.push(`requirement ${number} has no coverage row`);
+    }
+    for (const id of seen) if (!ids.has(Number(id))) problems.push(`coverage row ${id} names no requirement`);
   }
   return problems;
 }
@@ -502,8 +523,8 @@ function readProfile(roots) {
   return path ? parseProfile(readFileSync(path, 'utf8')) : {};
 }
 
-function git(root, args) {
-  const res = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+function git(root, args, input) {
+  const res = spawnSync('git', args, { cwd: root, input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (res.status === 0) return res.stdout;
   const why = (res.stderr || res.error?.message || '').trim().split('\n')[0];
   throw new Error(`git ${args[0]} failed${why ? `: ${why}` : ''}`);
@@ -519,24 +540,71 @@ function atRevision(root, rev, path) {
   return git(root, ['show', `${rev}:./${path}`]);
 }
 
-export function resolveSpec(root, arg, specsDir = 'docs/specs') {
-  const abs = resolve(root, arg);
-  let dir;
-  if (existsSync(abs)) dir = isDir(abs) ? abs : dirname(abs);
-  else {
-    const found = [];
-    const look = (d) => {
-      if (!isDir(d)) return;
-      for (const name of readdirSync(d)) {
-        const path = join(d, name);
-        if (!isDir(path)) continue;
-        if (name === arg || name.startsWith(`${arg}-`)) found.push(path);
-        else if (/^\d{4}(-Q[1-4])?$/.test(name)) look(path);
+// The original directory remains the write target. Extra roots let projects keep earlier layouts.
+function specRoots(root, profile) {
+  const extra = (value) => !value || value === 'none' ? [] : value.split(',').map((p) => p.trim());
+  const active = [profile.specs_dir || 'docs/specs', ...extra(profile.spec_active_dirs)];
+  const archive = extra(profile.spec_archive_dirs);
+  const roots = new Map();
+  for (const dir of [...active, ...archive]) {
+    const rel = posix(relative(root, resolve(root, dir)));
+    if (!dir || isAbsolute(dir) || rel === '..' || rel.startsWith('../')) throw new Error(`invalid spec root: ${dir}`);
+    roots.set(rel || '.', archive.includes(dir));
+  }
+  return roots;
+}
+
+// Compare directory identities so case variants, junctions and symlinks share the archive boundary.
+function archiveGuard(root, roots) {
+  const identity = (dir) => {
+    const { dev, ino } = statSync(dir, { bigint: true });
+    return `${dev}:${ino}`;
+  };
+  const archives = new Set();
+  for (const [dir, archived] of roots) {
+    const path = join(root, dir);
+    if (archived && isDir(path)) archives.add(identity(path));
+  }
+  function inside(path) {
+    for (let dir = path; ; dir = dirname(dir)) {
+      if (archives.has(identity(dir))) return true;
+      if (dirname(dir) === dir) return false;
+    }
+  }
+  return (path) => archives.size > 0 && (inside(path) || inside(realpathSync.native(path)));
+}
+
+// Only date groups are structural. A project may also name a nested archive as its own root.
+function folders(root, roots, { activeOnly = false, key } = {}) {
+  const found = new Set();
+  const inArchive = archiveGuard(root, roots);
+  function look(dir) {
+    if (!isDir(dir) || (activeOnly && inArchive(dir))) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const path = join(dir, entry.name);
+      const rel = posix(relative(root, path));
+      if (roots.has(rel) || (activeOnly && inArchive(path))) continue;
+      if (/^\d{4}(-Q[1-4])?$/.test(entry.name)) look(path);
+      else {
+        const match = (name) => !key || entry.name === key || name === `${key}-requirements.md` || name === `${key}-plan.md`;
+        if (readdirSync(path).some((name) => /-(requirements|plan)\.md$/.test(name) && match(name))) found.add(rel);
       }
-    };
-    look(join(root, specsDir));
-    if (found.length !== 1) throw new Error(found.length ? `${arg} names ${found.length} spec folders: ${found.map((f) => posix(relative(root, f))).join(', ')}` : `no spec ${arg} under ${specsDir}`);
-    [dir] = found;
+    }
+  }
+  for (const [dir, archived] of roots) if (!activeOnly || !archived) look(join(root, dir));
+  return [...found].sort();
+}
+
+export function resolveSpec(root, arg, specsDir = 'docs/specs') {
+  const roots = specsDir instanceof Map ? specsDir : specRoots(root, { specs_dir: specsDir });
+  let dir = resolve(root, arg);
+  if (existsSync(dir)) {
+    if (!isDir(dir)) dir = dirname(dir);
+  } else {
+    const found = folders(root, roots, { key: arg });
+    if (found.length !== 1) throw new Error(found.length ? `${arg} names ${found.length} spec folders: ${found.join(', ')}` : `no spec ${arg} under ${[...roots.keys()].join(', ')}`);
+    dir = join(root, found[0]);
   }
   const rel = posix(relative(root, dir));
   const files = readdirSync(dir);
@@ -549,12 +617,23 @@ export function resolveSpec(root, arg, specsDir = 'docs/specs') {
   return { dir: rel, key, requirements: read('requirements'), plan: read('plan'), requirementsPath: `${rel}/${key}-requirements.md`, planPath: `${rel}/${key}-plan.md` };
 }
 
+function approvalDigest(root, spec) {
+  const source = git(root, ['hash-object', '--', spec.requirementsPath]).trim();
+  if (frontmatter(spec.requirements).source_format !== 'verbatim') return source;
+  const requirements = section(spec.plan, 'Requirements');
+  return git(root, ['hash-object', '--stdin'], JSON.stringify([source, requirements])).trim();
+}
+
 function options(args) {
   const out = { positional: [] };
   for (let i = 0; i < args.length; i += 1) {
-    const flag = args[i].match(/^--(from|base)$/)?.[1];
+    if (args[i] === '--active' || args[i] === '--ready') {
+      out[args[i].slice(2)] = true;
+      continue;
+    }
+    const flag = args[i].match(/^--(from|base|feature)$/)?.[1];
     if (flag) {
-      if (args[i + 1] === undefined) throw new Error(`--${flag} needs a value`);
+      if (!args[i + 1]?.trim() || args[i + 1].startsWith('--')) throw new Error(`--${flag} needs a value`);
       out[flag] = args[(i += 1)];
     } else if (args[i].startsWith('--')) throw new Error(`unknown option ${args[i]}`);
     else out.positional.push(args[i]);
@@ -562,19 +641,33 @@ function options(args) {
   return out;
 }
 
-const USAGE = 'usage: spec.mjs status|check|open-questions <spec> | delivered [--base <ref>] | move-question <spec> <n> --from <file> | replace-section <spec> <heading> --from <file>';
+const USAGE = 'usage: spec.mjs list [--active] [--feature <name>] [--ready] | resolve|digest|status|check|open-questions <spec> | delivered [--base <ref>] | move-question <spec> <n> --from <file> | replace-section <spec> <heading> --from <file>';
 
 export async function main(argv, root = process.cwd()) {
   const [command, ...rest] = argv;
   const opts = options(rest);
   const roots = layerRoots(root);
   const profile = readProfile(roots);
-  const specsDir = profile.specs_dir || 'docs/specs';
+  const specs = specRoots(root, profile);
+  if (command === 'list') {
+    if (opts.positional.length || opts.base || opts.from) throw new Error(USAGE);
+    for (const path of folders(root, specs, { activeOnly: opts.active })) {
+      if (opts.feature || opts.ready) {
+        const spec = resolveSpec(root, path, specs);
+        const plan = frontmatter(spec.plan);
+        if (opts.feature && (plan.feature ?? frontmatter(spec.requirements).feature) !== opts.feature) continue;
+        if (opts.ready && plan.queue !== 'ready') continue;
+      }
+      console.log(path);
+    }
+    return 0;
+  }
+  if (opts.active || opts.ready || opts.feature !== undefined) throw new Error(USAGE);
   if (command === 'delivered') {
     const base = opts.base ?? 'origin/HEAD';
     const mergeBase = git(root, ['merge-base', base, 'HEAD']).trim();
     if (!mergeBase) throw new Error(`no merge-base between ${base} and HEAD`);
-    const changed = git(root, ['diff', '--name-status', '-z', '-M', '--relative', mergeBase, '--', specsDir]).split('\0');
+    const changed = git(root, ['diff', '--name-status', '-z', '-M', '--relative', mergeBase, '--', ...specs.keys()]).split('\0');
     const pairs = [];
     for (let i = 0; i < changed.length - 1; ) {
       const code = changed[i];
@@ -582,7 +675,7 @@ export async function main(argv, root = process.cwd()) {
       else if (code !== 'D') pairs.push([changed[i + 1], changed[i + 1]]);
       i += /^[RC]/.test(code) ? 3 : 2;
     }
-    for (const path of git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', specsDir]).split('\0').filter(Boolean)) pairs.push([null, path]);
+    for (const path of git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...specs.keys()]).split('\0').filter(Boolean)) pairs.push([null, path]);
     const keys = new Set();
     for (const [before, after] of pairs) {
       if (!after.endsWith('-plan.md') || !existsSync(join(root, after))) continue;
@@ -592,10 +685,14 @@ export async function main(argv, root = process.cwd()) {
     return 0;
   }
   const [arg, ...more] = opts.positional;
-  if (!arg || !['status', 'check', 'open-questions', 'move-question', 'replace-section'].includes(command)) throw new Error(USAGE);
-  const spec = resolveSpec(root, arg, specsDir);
+  if (!arg || !['resolve', 'digest', 'status', 'check', 'open-questions', 'move-question', 'replace-section'].includes(command)) throw new Error(USAGE);
+  const spec = resolveSpec(root, arg, specs);
+  if (command === 'resolve' || command === 'digest') {
+    console.log(command === 'resolve' ? spec.dir : approvalDigest(root, spec));
+    return 0;
+  }
   if (command === 'status') {
-    const digest = () => git(root, ['hash-object', '--', spec.requirementsPath]).trim();
+    const digest = () => approvalDigest(root, spec);
     console.log(specStatus(spec, { approval: profile.approval, mode: profile.execution_mode, digest }));
     return 0;
   }
@@ -610,6 +707,8 @@ export async function main(argv, root = process.cwd()) {
   }
   if (command === 'move-question' || command === 'replace-section') {
     if (!more[0] || !opts.from) throw new Error(USAGE);
+    const inArchive = archiveGuard(root, specs);
+    if (inArchive(join(root, spec.dir)) || inArchive(join(root, spec.planPath))) throw new Error(`archived spec ${spec.dir} is read-only`);
     const input = readFileSync(resolve(root, opts.from), 'utf8');
     const number = Number(more[0]);
     if (command === 'move-question' && !(Number.isInteger(number) && number > 0)) throw new Error(`${more[0]} is not a question number`);

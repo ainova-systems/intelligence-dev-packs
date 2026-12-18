@@ -65,9 +65,9 @@ The pack also ships two templates besides the profile schema. `dev-init` merges 
 | `spec-docs-writer` | agent | Documentation and decision records in sync with code |
 | `spec-init` | skill | After `dev-init`: scaffold the in-repo docs substrate and migrate existing docs into it, drafting core docs from code |
 | `spec-pull` | skill | Pull one tracker item into a spec, read-only, with drift keys; re-pull updates the same spec in place |
-| `spec-create` | skill | Manual intake when no tracker item covers the change: grills the owner, keeps the brief verbatim, writes numbered requirements |
-| `spec-plan` | skill | Writes the plan from existing requirements: coverage table, approach with precedents, checkboxed work steps naming outcome, place, executor and check; replans in place |
-| `spec-validate` | skill | Adversarial pre-execution fact-check of the plan against the repo; gaps become open questions; `scripts/spec.mjs`, the spec's state and the plan's mechanical checks every spec skill runs |
+| `spec-create` | skill | Manual intake when no tracker item covers the change: keeps the brief and answers verbatim |
+| `spec-plan` | skill | Derives numbered requirements in the plan with source references, coverage, approach with precedents, checkboxed work steps naming outcome, place, executor and check; replans in place |
+| `spec-validate` | skill | Adversarial pre-execution fact-check of the plan against the repo; repository errors return to planning, open decisions go to the developer; `scripts/spec.mjs`, the spec's state and the plan's mechanical checks every spec skill runs |
 | `spec-answer` | skill | Resolve a blocked spec's open questions with the developer; answers move with a `Changed:` line |
 | `spec-approve` | skill | Record the owner's gate-1 decision: `status: approved` entering the autonomous queue, or the supervised approval line under profile `approval: explicit` |
 | `spec-execute` | skill | Planned spec executed via parallel subagents; supervised - ends unstaged for developer review, autonomous - to an outcome-labeled PR |

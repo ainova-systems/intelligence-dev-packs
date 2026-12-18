@@ -15,8 +15,8 @@ repo-root/
     ├── rules/R-NNN-*.md      # atomic business rules; one rule = one contract test (1:1)
     ├── features/<feature>.md # what a feature does TODAY (behavior baseline) + EARS criteria
     ├── specs/NNN-<feature>/  # change workflow (Spec-Driven Development)
-    │   ├── NNN-requirements.md  # acceptance criteria (EARS) + source + provenance; carries the folder key
-    │   └── NNN-plan.md          # coverage table, approach, checkboxed work steps, question + correction logs
+    │   ├── NNN-requirements.md  # verbatim source and provenance
+    │   └── NNN-plan.md          # sourced requirements, coverage, approach, steps, questions and corrections
     ├── decisions/            # ADRs, immutable; date-named yyMMdd-*.md by default (numbered NNNN-*.md via profile)
     ├── architecture/
     │   ├── architecture.md   #   condensed arc42 (one section per heading)
@@ -30,7 +30,7 @@ repo-root/
 
 ## The chain: requirements -> feature -> spec -> plan -> code
 
-Each link is found by convention, never by search. Feature docs (`features/`) describe current behavior with durable acceptance criteria. For a specific change, a spec (`specs/NNN-<feature>/`) narrows them to this task (`NNN-requirements.md`, EARS); the plan (`NNN-plan.md`) opens with the requirements-coverage table, points to the aggregates in `model.md`, the decisions in `decisions/`, and the rules in `rules/` it must not break, and carries the checkboxed work steps the agent ticks. Each step produces code plus its test; CI (Layer A) is the gate - a feature is "done" when the plan's work steps are fully ticked and tests are green before merge.
+Each link is found by convention, never by search. Feature docs (`features/`) describe current behavior with durable acceptance criteria. For a change, `NNN-requirements.md` captures the source verbatim. The plan (`NNN-plan.md`) opens with numbered EARS requirements and their coverage table, points to the aggregates in `model.md`, the decisions in `decisions/`, and the rules in `rules/` it must not break, and carries the checkboxed work steps the agent ticks. Each step produces code plus its test; CI (Layer A) is the gate - a feature is "done" when the plan's work steps are fully ticked and tests are green before merge.
 
 There is no separate `requirements/` folder: durable product requirements live as acceptance criteria in feature docs; one-off requirements live in specs. A full spec is **not** required for every change - only when a change crosses a module/context boundary or is highly iterative (write your threshold in `specs/README.md`).
 

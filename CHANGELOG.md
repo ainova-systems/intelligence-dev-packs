@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Find a spec by key or feature across current and archived roots, including date-slug folders, and delegate post-merge archival to a project skill.
+
+### Changed
+
+- New specs keep the original words beside a plan with attributed requirements. Explicit approval covers both, and existing specs keep their original format.
+- Supervised execution reuses the item's open pull request branch. Queue readiness leaves approval unchanged.
+
 ## [0.19.0] - 2026-12-17
 
 Specs can be grouped by year.

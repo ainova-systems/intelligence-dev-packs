@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -273,10 +273,99 @@ function repo(t, profile = '') {
   return { dir, git, write, spec };
 }
 
+const captured = '---\nsource_format: verbatim\n---\n## Source as captured\n\nDescription: Export rows.\n\nComment by reviewer, 2026-12-17: Include totals.\n';
+const sourcedPlan = () => plan().replace('## Requirements coverage',
+  '## Requirements\n\n1. Export rows.\n   - Source: description\n2. Include totals.\n   - Source: comment by reviewer, 2026-12-17\n\n## Requirements coverage');
+
+test('verbatim intake requires attributed requirements with matching coverage in the plan, while legacy plans keep their shape', () => {
+  const inspect = (plan, requirements = captured) => checkPlan({ key: '001', requirements, plan }, LAYER);
+  assert.deepEqual(inspect(sourcedPlan()), []);
+  assert.deepEqual(inspect(plan(), '## Source as captured\n\nOld brief.\n'), []);
+  assert.ok(inspect(plan()).some((line) => line.includes('one "## Requirements"')));
+  assert.ok(inspect(sourcedPlan(), captured.split('Description:')[0]).some((line) => line.includes('Source as captured')));
+  const bad = sourcedPlan().replace('   - Source: description', '').replace('| 2 |', '| 3 |');
+  assert.deepEqual(inspect(bad), [
+    'requirement 1 has no "Source:" line',
+    'requirement 2 has no coverage row',
+    'coverage row 3 names no requirement',
+  ]);
+});
+
+test('archive protection follows alternate path spellings and directory links', (t) => {
+  const { dir, write, spec } = repo(t, '- spec_active_dirs: alias\n- spec_archive_dirs: history\n');
+  const archived = 'history/002-old';
+  write(archived + '/002-plan.md', plan());
+  write('changed.md', 'Changed approach\n');
+  symlinkSync(join(dir, 'history'), join(dir, 'alias'), 'junction');
+  symlinkSync(join(dir, 'doc/specs/001-export'), join(dir, 'history/link'), 'junction');
+  const paths = ['alias/002-old', 'history/link'];
+  if (existsSync(join(dir, 'History/002-old'))) paths.push('History/002-old');
+  for (const path of paths) {
+    const result = spec('replace-section', path, 'Approach', '--from', 'changed.md');
+    assert.match(result.err, /archived spec .* is read-only/, path);
+    assert.equal(result.code, 2);
+  }
+  assert.equal(spec('list', '--active').out, 'doc/specs/001-export\n');
+  assert.equal(readFileSync(join(dir, archived, '002-plan.md'), 'utf8'), plan());
+});
+
+test('resolve and list find exact keys and feature history in active and archived roots, including date groups', (t) => {
+  const { write, spec } = repo(t, '- spec_folder: date-slug\n- spec_active_dirs: work, more\n- spec_archive_dirs: doc/specs/old, history\n');
+  const current = 'work/2026-Q4/261217-export';
+  const archived = 'history/2025/250301-export';
+  const make = (path, key, feature) => {
+    write(`${path}/${key}-requirements.md`, captured);
+    write(`${path}/${key}-plan.md`, `---\nfeature: ${feature}\n---\n${sourcedPlan()}`);
+  };
+  make(current, '261217-export', 'export');
+  make(archived, '250301-export', 'export');
+  make('more/261217-export-other', '261217-export-other', 'other');
+  make('doc/specs/old/2026-Q1/002-older', '002', 'export');
+  assert.equal(spec('resolve', '001').out, 'doc/specs/001-export\n');
+  assert.equal(spec('resolve', '261217-export').out, `${current}\n`);
+  assert.equal(spec('check', '261217-export').out, 'check: ok\n');
+  assert.equal(spec('resolve', '250301-export').out, `${archived}\n`);
+  write('changed.md', 'Changed approach\n');
+  assert.match(spec('replace-section', '250301-export', 'Approach', '--from', 'changed.md').err, /archived spec .* is read-only/);
+  assert.equal(spec('list', '--feature', 'export').out, `doc/specs/old/2026-Q1/002-older\n${archived}\n${current}\n`);
+  assert.equal(spec('list', '--active', '--feature', 'export').out, `${current}\n`);
+  const duplicate = 'history/2026-Q4/261217-export';
+  make(duplicate, '261217-export', 'other');
+  const ambiguous = spec('resolve', '261217-export');
+  assert.equal(ambiguous.code, 2);
+  assert.match(ambiguous.err, /names 2 spec folders/);
+  assert.equal(spec('resolve', current).out, `${current}\n`);
+  write(`${current}/261217-export-plan.md`, ticked(sourcedPlan()));
+  assert.equal(spec('delivered', '--base', 'main').out, `${current}\n`);
+});
+
+test('a ready item still needs approval of both the captured source and the derived requirements', (t) => {
+  const { write, spec } = repo(t, '- approval: explicit\n');
+  const dir = 'doc/specs/001-export';
+  const setPlan = (body, footer = '') => write(`${dir}/001-plan.md`, `---\nqueue: ready\n---\n${body}${footer}`);
+  write(`${dir}/001-requirements.md`, captured);
+  setPlan(sourcedPlan());
+  assert.equal(spec('list', '--active', '--ready').out, `${dir}\n`);
+  assert.equal(spec('status', '001').out, 'planned\n');
+  const digest = spec('digest', '001').out.trim();
+  const footer = `\napproved: maintainer 2026-12-17 ${digest}\n`;
+  setPlan(sourcedPlan(), footer);
+  assert.equal(spec('status', '001').out, 'approved\n');
+  setPlan(ticked(sourcedPlan()), footer);
+  assert.equal(spec('status', '001').out, 'completed\n');
+  setPlan(sourcedPlan().replace('Include totals.', 'Include averages.'), footer);
+  assert.equal(spec('status', '001').out, 'stale\n');
+  setPlan(sourcedPlan(), footer);
+  write(`${dir}/001-requirements.md`, captured.replace('totals', 'averages'));
+  assert.equal(spec('list', '--ready').out, `${dir}\n`);
+  assert.equal(spec('status', '001').out, 'stale\n');
+});
+
 test('the command line reads the profile: explicit approval holds on the current digest and reads stale once the requirements move', (t) => {
   const { git, write, spec } = repo(t, '- approval: explicit\n');
   assert.deepEqual(spec('status', '001'), { code: 0, out: 'planned\n', err: '' });
   const digest = git('hash-object', '--', 'doc/specs/001-export/001-requirements.md').trim();
+  assert.equal(spec('digest', '001').out.trim(), digest);
   write('doc/specs/001-export/001-plan.md', plan({}, `approved: maintainer 2026-11-07 ${digest}`));
   assert.equal(spec('status', 'doc/specs/001-export').out, 'approved\n');
   write('doc/specs/001-export/001-requirements.md', '1. WHEN a user exports THE SYSTEM SHALL write rows and totals\n');

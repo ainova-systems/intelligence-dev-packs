@@ -13,20 +13,21 @@ Post-merge bookkeeping: confirm a shipped spec is really done and retire it, so 
 
 ## Steps
 
-1. Resolve the spec. Confirm it actually shipped: its PR is `MERGED` (`gh pr view <pr> --json state,mergedAt`) and `spec.mjs status <spec>` (`spec-validate`) reads `completed`. Not merged or any other state - STOP and report; it is not done.
-2. Ensure the docs reconciliation landed in the merged change (`spec-execute` Phase D): the feature doc reflects the new behavior, durable rules and decisions were extracted. If anything is missing, **apply it now** (via `spec-document`) - the feature doc is the durable record, the spec is not; never close on stale docs.
-3. `autonomous` mode: set `status: completed` with the date. `supervised` mode: write nothing - fully ticked steps plus the merged PR already read as `completed` (`spec-discipline`).
-4. Archive per the project convention (learn from shipped specs): keep the numbered folder (default), move to `specs/_archive/`, or delete the plan file if the project deletes shipped plans. Never lose the record silently.
-5. Report (`dev-working-with-people`): spec closed, where it was archived, the feature doc(s) it updated.
+1. Confirm this spec's pull request is merged (`gh pr view <pr> --json state,mergedAt,mergeCommit,baseRefName`). Work from the updated target containing that merge. Resolve the key with `spec.mjs resolve` (`spec-validate`). Require `spec.mjs status <spec>` to read `completed`. Stop on any mismatch.
+2. Check the merged feature docs, durable rules and decisions against `spec-execute` Phase D. An already archived spec with reconciled docs is closed. Report its path and stop.
+3. When profile `spec_archive_skill` names a project skill, hand it the key, resolved path, merged pull request, merge commit and any missing reconciliation. That skill owns all post-merge writes, including the archive destination and any follow-up branch. If unavailable, report the pending hand-off. Skip the default writes below.
+4. Otherwise follow the existing project convention. Reconcile missing docs through `spec-document`. In autonomous mode record `status: completed` and the date. In supervised mode the ticks suffice. Keep the folder by default. Follow a project's existing move or retention policy where one exists. Use the project's permitted delivery path for any writes.
+5. Report the resulting path and any pending hand-off. For a move, confirm the archive path resolves by the same key. With dated keys, group by the key date per `spec-discipline`.
 
 ## Verify
 
-- PR merged and work steps ticked confirmed; the durable feature doc carries the shipped behavior; autonomous - `status: completed` written.
+- The merged change includes all work steps and its docs reflect the shipped behavior. Closure reports a verified result or a pending action. A configured project skill is the sole writer after merge.
 
 ## Scope / hand-off
 
 - Merging the PR - `git-merge-pr` (owner accept first). Resuming an unfinished spec - `spec-continue`.
 
 ## Constraints
+- Never push to or recreate the reviewed branch after merge.
 - Never close without a merged PR and fully-ticked work steps - that is the definition of done.
 - The feature doc, not the spec, is the durable record; closing confirms the behavior moved there.
