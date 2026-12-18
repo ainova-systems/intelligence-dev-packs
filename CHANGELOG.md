@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-18
+
+Agents call a pull request ready only when it is accept-ready, and ask about a release after every merge.
+
 ### Changed
 
-- Agents call a pull request ready to merge only once `git-finalize-pr` ended it at `ai:completed` with every declared factor fresh, never on CI green alone; a task counts as delivered only through `dev-deliver`'s closing report; and `git-merge-pr` ends every merge to the default branch by asking whether to release, or starts the release the owner authorized before the merge.
+- Agents call a pull request ready to merge only once `git-finalize-pr` ended it at `ai:completed` with every declared factor fresh, never on CI green alone; a task counts as delivered only through `dev-deliver`'s closing report; and `git-merge-pr` ends every merge to the default branch, other than the release's own change-set, by asking whether to release, or starts the release the owner authorized before the merge.
 
 ## [0.20.0] - 2026-12-18
 
