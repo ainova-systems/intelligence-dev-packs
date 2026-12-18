@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Agents call a pull request ready to merge only once `git-finalize-pr` ended it at `ai:completed` with every declared factor fresh, never on CI green alone; a task counts as delivered only through `dev-deliver`'s closing report; and `git-merge-pr` ends every merge to the default branch by asking whether to release, or starts the release the owner authorized before the merge.
+
 ## [0.20.0] - 2026-12-18
 
 Specs keep the tracker's original wording, and a spec is found by key or feature across current and archived roots.

@@ -25,7 +25,7 @@ Turn a pushed feature branch into a reviewable PR. Idempotent: when a PR already
 
    Its expected result has to survive the change it verifies. A step that asserts a count - four files, two matches, eighty entries - is falsified by the next commit of the same pull request that adds a fifth, and the verification fails on the arithmetic while the behaviour it was written for is fine. State the property instead, and give the command whose output proves it: the filter whose result must be empty, the invariant that holds however many files grow around it. A count is only safe where the number IS the behaviour.
 7. Open it: `gh pr create --base <target> --title <title> --body-file <file>` (`--body-file` avoids shell-quoting traps), adding `--draft` when the caller passed it. On non-GitHub platforms use the profile `cli` (`glab mr create`, ...).
-8. Report the PR URL and number.
+8. Report the PR URL and number, and that the PR is opened, not ready: `git-finalize-pr` is the next stage (`git-workflow` > Ready, delivered, released).
 
 ## Risk & Size (only when profile `pr_risk_size: on`)
 
