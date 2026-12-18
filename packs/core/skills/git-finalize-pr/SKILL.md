@@ -6,7 +6,7 @@ argument-hint: "[pr number]"
 
 # Finalize the PR
 
-Orchestrate an open PR to accept-ready: CI green, the PR's own verification steps passed, the diff reviewed - all on the **same** head commit. This skill is the only actor here that pushes; the stages it calls only judge. Runs autonomously across CI rounds; wait reactively, never busy-poll.
+Orchestrate an open PR to accept-ready (`git-workflow` > Ready, delivered, released): CI green, the PR's own verification steps passed, the diff reviewed - all on the **same** head commit - and `ai:completed`. This skill is the only actor here that pushes; the stages it calls only judge. Runs autonomously across CI rounds; wait reactively, never busy-poll.
 
 ## The state this run leaves behind
 

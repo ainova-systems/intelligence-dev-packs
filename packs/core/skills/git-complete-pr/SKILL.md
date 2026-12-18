@@ -30,7 +30,7 @@ A factor the project does not require (absent from `pr_success_factors`) is stat
 
 `ai:manual` and `ai:failed` also leave a comment in the stage report `git-pr-labels` defines (`## Outcome - MANUAL` / `## Outcome - FAILED`, `head: <sha>`, then one line per item: what it is and what decision it needs). A label says the run stopped; it cannot say what the owner has to decide. `ai:completed` leaves none - the stage reports and the two factor comments already say it.
 
-One `gh pr edit <pr> --add-label <outcome> --remove-label <the other three>` call. Then report: PR URL, outcome, factors present, and the owner's list.
+One `gh pr edit <pr> --add-label <outcome> --remove-label <the other three>` call. Then report: PR URL, outcome, factors present, and the owner's list. The report calls the PR ready to merge only at `ai:completed` with every declared factor fresh (`git-workflow` > Ready, delivered, released).
 
 A PR carrying no state label is human-driven, whatever factors a stage added to it: drain its threads and write no label.
 

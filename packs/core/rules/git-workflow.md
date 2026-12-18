@@ -10,11 +10,19 @@ Branch model comes from `dev-project-profile.md` - `default_branch`, `integratio
 - PRs target the integration branch when one exists, otherwise the default branch.
 - Update long-running branches per profile `update_strategy` (default: merge from target). Delete branches after merge.
 
-Forbidden: committing directly to a protected branch (`protected_branches`; the default and integration branches always are) - branch first; merging before CI is green (`git-finalize-pr` > CI green); rewriting history on shared branches.
+Forbidden: committing directly to a protected branch (`protected_branches`; the default and integration branches always are) - branch first; merging before CI is green (`git-finalize-pr` > CI green), which is necessary and never sufficient; rewriting history on shared branches.
+
+## Ready, delivered, released
+
+Three words a report uses only for the states defined here; in any other state it names the state the work is in and the stage that comes next.
+
+- **Accept-ready**, for every pull request, a human-driven one included: `git-finalize-pr` ended it at `ai:completed` with every declared factor fresh at head (*Success factors* below). CI green is necessary, never sufficient. No report calls a pull request ready or asks the owner to merge it in any other state.
+- **Delivered**: a task or feature is delivered only through `dev-deliver`'s closing report.
+- **Released**: after every merge to the default branch, other than the release's own change-set, the owner is asked whether to release (`git-create-release`). A release the owner authorized before the merge runs right away instead.
 
 ## Autonomous PR labels
 
-A run with no human in the loop between task and PR labels its PR, so a human triages at a glance and merge gating can key off it. Two kinds, never interchangeable, and each label has exactly one writer. A human-driven PR carries no state label, and every gate skips the state checks for it. Its success factors are required exactly as on any other PR - a stage run on it adds its factor like anywhere else - and only the owner waives one, explicitly and for one merge (`git-merge-pr --skip-factors`); an accept alone never does, because it says the change may land, not that nobody needs to judge it. How the labels are written and read - the stage report, a state change, a refusal, freshness, the forge - is `git-pr-labels` (core's `references/git-pr-labels.md`).
+A run with no human in the loop between task and PR labels its PR, so a human triages at a glance and merge gating can key off it. Two kinds, never interchangeable, and each label has exactly one writer. A human-driven PR carries no state label, and every gate skips the state checks for it - its owner may merge it, but no report calls it ready. Its success factors are required exactly as on any other PR - a stage run on it adds its factor like anywhere else - and only the owner waives one, explicitly and for one merge (`git-merge-pr --skip-factors`); an accept alone never does, because it says the change may land, not that nobody needs to judge it. How the labels are written and read - the stage report, a state change, a refusal, freshness, the forge - is `git-pr-labels` (core's `references/git-pr-labels.md`).
 
 **State** - exactly one at a time, written by the actor doing the work:
 
@@ -36,4 +44,4 @@ Profile `pr_success_factors` declares the set a PR must carry (default: both). A
 
 **A factor is a claim about one commit, not about the PR.** It counts only while *fresh*: the stage report that earned it names the current head, and every other input it judged is unchanged - the declared verification steps, and the body whose claims a review judged, can be edited without moving the head. A factor this pack does not write is fresh when it was applied after the head commit landed. A review of only the commits since an earlier reviewed head - that head an ancestor, no merge from the base between them - carries the earlier verdict forward to the new head. A push invalidates every factor whether or not anyone removed it; no gate trusts a label without checking freshness, and a stale factor means one thing only: that stage must run again.
 
-Accept-ready = `ai:completed` plus every declared factor fresh at head. Autonomous runs never merge themselves.
+Autonomous runs never merge themselves; what makes a PR accept-ready is *Ready, delivered, released*.

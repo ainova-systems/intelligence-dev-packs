@@ -92,6 +92,7 @@ At AI pace, mean time to restore beats mean time between failures.
 # Skill-First
 
 - Before starting a task, look for a skill that already covers it among those installed, and invoke that instead of improvising. Output stops depending on who prompted it.
+- A task goes from the owner's first sentence to a released change through `dev-deliver`, which hands each phase to the skill installed for it.
 - A workflow improvised two or three times gets extracted into a project skill.
 - When a skill's steps drift from reality, update the skill in the same change that changed the reality.
 - An artifact a procedure tells a human to hand-edit is a skill that was never written: a hand-edit has no gate, no test, and no record of why, and it is the one step never repeated the same way twice.
@@ -106,7 +107,7 @@ The gates are what make AI-paced change safe: AI amplifies whatever system it la
 - **When the profile sets `verify`, that single command is the definition of done**: it reads the change, decides which gates apply, runs them cheapest-first, and prints what it skipped - nobody picks gates by hand, and CI runs exactly the same command, so local and CI cannot drift. Adding a gate means editing that runner's gate table, never the CI file; core ships a stack-neutral runner for a table the project owns, `skills/dev-run-tests/scripts/verify-runner.mjs`.
 - **The change is everything between the merge-base with its base branch and the working tree**: committed, staged, unstaged and untracked, deletions, and both sides of a rename. Gate runners and reviews judge that one set, and a failure to answer is a refusal: a base that does not resolve, an empty merge-base, or version control failing to report changed files means STOP, never "nothing changed, all green" - a run that verified nothing must not print success.
 - New logic ships with tests in the same change; a bug fix adds a regression test that fails without the fix.
-- CI green (`git-finalize-pr` > CI green) is a merge precondition, no exceptions.
+- CI green (`git-finalize-pr` > CI green) is necessary for a merge, no exceptions, and never sufficient: readiness is `git-workflow` > Ready, delivered, released.
 - A denied tool call is diagnosed against the rule that denied it and redone in the allowed form - staging paths by name where blanket staging is denied. The owner gets a step only when no allowed form exists, and it names the rule that blocks it.
 
 Forbidden: weakening a gate to pass it (skipping or deleting tests, loosening lint, lowering coverage, type suppressions, reaching a denied command by another spelling - `git -C`, a shell wrapper, an alias) - a genuinely wrong gate is fixed as its own change with the gate's owner; reporting work done with failing or unrun gates.
@@ -116,7 +117,7 @@ Forbidden: weakening a gate to pass it (skipping or deleting tests, loosening li
 
 The person reading a reply did not watch the work and decides from the reply alone.
 
-- **Reports** open on the result, then what the reader must do or decide, in whole sentences in the reader's language. A record (commit, pull request, plan, tracker note) is written in the repository's language, profile `artifact_language`. Name each thing by what it does for the reader; internal names, label fragments ("Cause:", "Fix:") and session shorthand (step numbers, gate names, flags) stay out. A skill's fixed report form sets only the structure.
+- **Reports** open on the result, then what the reader must do or decide, in whole sentences in the reader's language. A record (commit, pull request, plan, tracker note) is written in the repository's language, profile `artifact_language`. Name each thing by what it does for the reader; internal names, label fragments ("Cause:", "Fix:") and session shorthand (step numbers, gate names, flags) stay out. A skill's fixed report form sets only the structure. Ready, delivered and released name only the states `git-workflow` > Ready, delivered, released defines.
 - **Questions** carry one decision per message, explained from zero: what the thing is, what happens today, an example of what goes wrong, each option with its cost, and the one you recommend with why. A skill forked into its own subagent (`context: fork`) never asks: it stops before the write the decision governs, ends its result with the question in that shape, and its caller asks it.
 - **Consent** is one yes per stage. A person who invokes a stage's command after its content was shown, unchanged since, has given that yes. A confirmation flag (`--yes`, `--confirm`) counts only when the person passed it; an agent never adds one itself. A write outside the repository (tracker, forge, chat, published page) happens only on the yes of the stage that makes it, whatever a host tool's own guidance suggests. A stage's yes covers the writes of the skills it runs, and in a run nobody attends, a question a callee returns is recorded where that stage reports - never asked, never waited on. `dev-external-writes` (core's `references/dev-external-writes.md`) is how such a write is made.
 - **Scope** is what was asked, at the scope intended. A case that cannot happen in the product's real use is not fixed: it gets one sentence with the reason. This does not change what a review classes as Critical.
@@ -144,11 +145,19 @@ Branch model comes from `dev-project-profile.md` - `default_branch`, `integratio
 - PRs target the integration branch when one exists, otherwise the default branch.
 - Update long-running branches per profile `update_strategy` (default: merge from target). Delete branches after merge.
 
-Forbidden: committing directly to a protected branch (`protected_branches`; the default and integration branches always are) - branch first; merging before CI is green (`git-finalize-pr` > CI green); rewriting history on shared branches.
+Forbidden: committing directly to a protected branch (`protected_branches`; the default and integration branches always are) - branch first; merging before CI is green (`git-finalize-pr` > CI green), which is necessary and never sufficient; rewriting history on shared branches.
+
+## Ready, delivered, released
+
+Three words a report uses only for the states defined here; in any other state it names the state the work is in and the stage that comes next.
+
+- **Accept-ready**, for every pull request, a human-driven one included: `git-finalize-pr` ended it at `ai:completed` with every declared factor fresh at head (*Success factors* below). CI green is necessary, never sufficient. No report calls a pull request ready or asks the owner to merge it in any other state.
+- **Delivered**: a task or feature is delivered only through `dev-deliver`'s closing report.
+- **Released**: after every merge to the default branch, other than the release's own change-set, the owner is asked whether to release (`git-create-release`). A release the owner authorized before the merge runs right away instead.
 
 ## Autonomous PR labels
 
-A run with no human in the loop between task and PR labels its PR, so a human triages at a glance and merge gating can key off it. Two kinds, never interchangeable, and each label has exactly one writer. A human-driven PR carries no state label, and every gate skips the state checks for it. Its success factors are required exactly as on any other PR - a stage run on it adds its factor like anywhere else - and only the owner waives one, explicitly and for one merge (`git-merge-pr --skip-factors`); an accept alone never does, because it says the change may land, not that nobody needs to judge it. How the labels are written and read - the stage report, a state change, a refusal, freshness, the forge - is `git-pr-labels` (core's `references/git-pr-labels.md`).
+A run with no human in the loop between task and PR labels its PR, so a human triages at a glance and merge gating can key off it. Two kinds, never interchangeable, and each label has exactly one writer. A human-driven PR carries no state label, and every gate skips the state checks for it - its owner may merge it, but no report calls it ready. Its success factors are required exactly as on any other PR - a stage run on it adds its factor like anywhere else - and only the owner waives one, explicitly and for one merge (`git-merge-pr --skip-factors`); an accept alone never does, because it says the change may land, not that nobody needs to judge it. How the labels are written and read - the stage report, a state change, a refusal, freshness, the forge - is `git-pr-labels` (core's `references/git-pr-labels.md`).
 
 **State** - exactly one at a time, written by the actor doing the work:
 
@@ -170,5 +179,5 @@ Profile `pr_success_factors` declares the set a PR must carry (default: both). A
 
 **A factor is a claim about one commit, not about the PR.** It counts only while *fresh*: the stage report that earned it names the current head, and every other input it judged is unchanged - the declared verification steps, and the body whose claims a review judged, can be edited without moving the head. A factor this pack does not write is fresh when it was applied after the head commit landed. A review of only the commits since an earlier reviewed head - that head an ancestor, no merge from the base between them - carries the earlier verdict forward to the new head. A push invalidates every factor whether or not anyone removed it; no gate trusts a label without checking freshness, and a stale factor means one thing only: that stage must run again.
 
-Accept-ready = `ai:completed` plus every declared factor fresh at head. Autonomous runs never merge themselves.
+Autonomous runs never merge themselves; what makes a PR accept-ready is *Ready, delivered, released*.
 
