@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-18
+
+Specs keep the tracker's original wording, and a spec is found by key or feature across current and archived roots.
+
 ### Added
 
 - Find a spec by key or feature across current and archived roots, including date-slug folders, and delegate post-merge archival to a project skill.
