@@ -15,7 +15,7 @@ repo-root/
     ├── rules/R-NNN-*.md      # atomic business rules; one rule = one contract test (1:1)
     ├── features/<feature>.md # what a feature does TODAY (behavior baseline) + EARS criteria
     ├── todo/                 # active specs (Spec-Driven Development); one root per queue when several
-    │   ├── <key>.md          #   single-file record: verbatim source, sourced requirements, plan, questions
+    │   ├── <key>.md          #   single-file record: sourced requirements, plan, questions, then the verbatim source
     │   └── <key>-<slug>/     #   a spec past the threshold: <key>-requirements.md (verbatim source)
     │                         #   + <key>-plan.md (requirements, coverage, approach, steps, questions)
     ├── changes/<yyyy>/Q<n>/  # delivered specs, moved here, key unchanged, by the pull request that ships them

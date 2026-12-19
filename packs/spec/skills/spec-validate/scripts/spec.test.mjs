@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkPlan, itemRefPattern, lostLines, manifestSources, moveQuestion, openQuestions, parseProfile,
-  replaceSection, resolveSpec, specStatus, splitRecord, groupFolder,
+  replaceSection, resolveSpec, specStatus, splitRecord, groupFolder, recordParts,
 } from './spec.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./spec.mjs', import.meta.url));
@@ -435,8 +435,9 @@ test('move-question and replace-section write the plan; an unknown spec or comma
   assert.equal(spec('approve', '001').code, 2);
 });
 
-// A single-file record: the captured source, then the plan sections, in one <key>.md.
-const record = (planned = true) => `---\nsource_format: verbatim\nqueue: ready\n---\n${captured.split('---\n')[2].replace('## Source', '# Export\n\n## Source')}${planned ? `\n${sourcedPlan().replace('# Export\n\n', '')}` : ''}`;
+// A single-file record: the plan sections, then the captured source to the end, in one <key>.md.
+const source = captured.split('---\n')[2];
+const record = (planned = true, words = source) => `---\nsource_format: verbatim\nqueue: ready\n---\n# Export\n\n${planned ? `${sourcedPlan().replace('# Export\n\n', '').trimEnd()}\n\n` : ''}${words}`;
 
 test('a single-file record is found by its key beside folders, and reads and checks like a folder', (t) => {
   const { write, spec } = repo(t);
@@ -460,12 +461,41 @@ test('a single-file record is found by its key beside folders, and reads and che
   assert.equal(spec('delivered', '--base', 'main').out, `${file}\n`);
 });
 
-test('a single-file record keeps its source first and one requirements section before the plan', () => {
-  const inspect = (text) => checkPlan({ shape: 'file', dir: 'doc/specs', key: '261217-export', requirements: text, plan: text }, LAYER);
+test('a heading inside a single file\'s captured source is never read as the plan\'s', (t) => {
+  const { dir, write, spec } = repo(t, '- approval: explicit\n');
+  const file = 'doc/specs/261217-export.md';
+  const words = `${source}\n## Requirements\n\n- the item's own list\n\n## Open questions\n\n- the item's own question\n\n## Work steps\n\n- [x] 1. the item's own step\n`;
+  write(file, record(false, words));
+  assert.equal(spec('status', file).out, 'requirements\n');
+  write(file, record(true, words));
+  assert.equal(spec('status', file).out, 'planned\n');
+  assert.deepEqual(spec('check', file), { code: 0, out: 'check: ok\n', err: '' });
+  const digest = spec('digest', file).out.trim();
+  write(file, record(true, words.replace("the item's own list", 'another list')));
+  assert.notEqual(spec('digest', file).out.trim(), digest);
+  write(file, `${record(true, words)}\napproved: maintainer 2026-12-19 ${digest}\n`);
+  assert.equal(spec('status', file).out, 'approved\n');
+  write('answer.md', 'Approach rewritten.\n');
+  assert.equal(spec('replace-section', file, 'Approach', '--from', 'answer.md').code, 0);
+  const written = readFileSync(join(dir, file), 'utf8');
+  assert.ok(written.endsWith(`${words.trimEnd()}\n\napproved: maintainer 2026-12-19 ${digest}\n`));
+  assert.match(written, /## Approach\n\nApproach rewritten\.\n\n## Work steps/);
+  assert.equal(spec('status', file).out, 'approved\n');
+  assert.equal(spec('delivered', '--base', 'main').out, '');
+  assert.equal(spec('promote', file, '--slug', 'export').code, 0);
+  const promoted = readFileSync(join(dir, 'doc/specs/261217-export-export/261217-export-requirements.md'), 'utf8');
+  assert.ok(promoted.endsWith(words.trimEnd() + '\n'));
+  assert.doesNotMatch(readFileSync(join(dir, 'doc/specs/261217-export-export/261217-export-plan.md'), 'utf8'), /the item's own/);
+});
+
+test('a single-file record opens with its requirements and keeps text under its source', () => {
+  const inspect = (text) => {
+    const parts = recordParts(text);
+    return checkPlan({ shape: 'file', dir: 'doc/specs', key: '261217-export', requirements: text, plan: parts.plan, source: parts.source }, LAYER);
+  };
   assert.deepEqual(inspect(record()), []);
-  const moved = record().replace('## Source as captured', '## Moved').replace('## Requirements\n', '## Source as captured\n\nx\n\n## Requirements\n');
-  assert.ok(inspect(moved).includes('a single-file record opens with "## Source as captured", then one "## Requirements", then the plan sections'));
-  assert.ok(inspect(record().replace(/## Source as captured\n\n[^#]*/, '## Source as captured\n\n')).includes('no text under "## Source as captured" in the record'));
+  assert.ok(inspect(record().replace('## Requirements\n\n1.', '## Notes\n\nx\n\n## Requirements\n\n1.')).includes('a verbatim intake needs one "## Requirements" section first in the plan'));
+  assert.ok(inspect(record(true, '## Source as captured\n\n')).includes('no text under "## Source as captured" in the record'));
 });
 
 test('a single file\'s approval binds its source and requirements, never its ticks', (t) => {

@@ -16,7 +16,7 @@ For a scope update, append the new words with attribution to the existing captur
 
 1. Profile pins it: `specs_dir`, `features_dir`, `spec_grouping` (`flat` | `quarterly` | `yearly` | `year-quarter`) in `dev-project-profile.md`.
 2. Else learn from the project: locate the existing spec/plan area and read the most recent shipped spec end-to-end - it is the structural template.
-3. Greenfield default: `docs/specs/NNN-<slug>/` with `NNN-requirements.md` + `NNN-plan.md` - both files carry the folder's key (profile `spec_folder`, `spec-discipline`); `quarterly` grouping nests as `docs/specs/<yyyy>-Q<n>/NNN-<slug>/`, `yearly` as `docs/specs/<yyyy>/NNN-<slug>/`.
+3. Greenfield default: `docs/specs/NNN-<slug>/` with `NNN-requirements.md` + `NNN-plan.md` - both files carry the folder's key (profile `spec_folder`, `spec-discipline`); `quarterly` grouping nests as `docs/specs/<yyyy>-Q<n>/NNN-<slug>/`, `yearly` as `docs/specs/<yyyy>/NNN-<slug>/`, `year-quarter` as `docs/specs/<yyyy>/Q<n>/NNN-<slug>/` - except under profile `spec_archive: move`, where new specs start flat and only the archive is grouped.
 
 If the project has no docs substrate yet (no `model.md` / `features/` / `specs/`), run `spec-init` first to scaffold it - this skill writes one change spec into an existing structure, it does not bootstrap the whole tree.
 

@@ -32,7 +32,8 @@
 // intelligence.yaml, else in intelligence/rules/. It supplies approval, execution_mode, spec_folder,
 // spec_grouping, integration_branch, tracker_item_ref and spec_checks: a project module whose default
 // export, (spec) => string[], adds the stack's own problems to check. spec holds dir, key, shape
-// (folder | file), path, requirements and plan; a single file is both requirements and plan.
+// (folder | file), path, requirements and plan; for a single file, requirements is the whole file and
+// plan is the file without its source, which comes last, so a heading inside the source is never the plan's.
 //
 // Exit codes: 0 done; 1 problems found; 2 refused (bad arguments, no such spec, git could not answer).
 
@@ -346,11 +347,10 @@ export function checkPlan(spec, { exists, skillExists, agentWrites, remotes = ['
   }
   if (frontmatter(spec.requirements).source_format === 'verbatim') {
     // Older captures also used the source heading. Only an explicit marker changes the contract.
-    if (!section(spec.requirements, 'Source as captured')?.some((l) => l.trim())) problems.push(`no text under "## Source as captured" in the ${single ? 'record' : 'requirements file'}`);
+    const source = single ? spec.source?.split(/\r?\n/) : section(spec.requirements, 'Source as captured');
+    if (!source?.some((l) => l.trim())) problems.push(`no text under "## Source as captured" in the ${single ? 'record' : 'requirements file'}`);
     const headings = doc.headings.filter((h) => h.name === 'Requirements');
-    if (single) {
-      if (headings.length !== 1 || doc.headings[0]?.name !== 'Source as captured' || doc.headings[1]?.name !== 'Requirements') problems.push('a single-file record opens with "## Source as captured", then one "## Requirements", then the plan sections');
-    } else if (headings.length !== 1 || doc.headings[0]?.name !== 'Requirements') problems.push('a verbatim intake needs one "## Requirements" section first in the plan');
+    if (headings.length !== 1 || doc.headings[0]?.name !== 'Requirements') problems.push('a verbatim intake needs one "## Requirements" section first in the plan');
     const { questions: requirements, malformed: stray } = questionList(section(plan, 'Requirements'));
     for (const line of stray) problems.push(`"## Requirements" holds an unnumbered requirement: ${line}`);
     if (!requirements.length) problems.push('no numbered requirements in the plan');
@@ -651,8 +651,8 @@ export function resolveSpec(root, arg, specsDir = 'docs/specs') {
     const rel = posix(relative(root, path));
     if (!isRecordFile(path)) throw new Error(`${rel} is not a spec: a single-file record is <key>.md with "source_format: verbatim" in its frontmatter`);
     const text = readFileSync(path, 'utf8');
-    const planned = layout(text).headings.some((h) => h.name === 'Requirements' || PLAN_SECTIONS.includes(h.name));
-    return { shape: 'file', path: rel, dir: posix(dirname(rel)), key: basename(rel, '.md'), requirements: text, plan: planned ? text : null, requirementsPath: rel, planPath: rel };
+    const { plan, source } = recordParts(text);
+    return { shape: 'file', path: rel, dir: posix(dirname(rel)), key: basename(rel, '.md'), requirements: text, plan, source, requirementsPath: rel, planPath: rel };
   }
   const dir = isDir(path) ? path : dirname(path);
   const rel = posix(relative(root, dir));
@@ -669,8 +669,7 @@ export function resolveSpec(root, arg, specsDir = 'docs/specs') {
 // A single file binds its source and requirements sections, so ticking a step never moves the digest.
 function approvalDigest(root, spec) {
   if (spec.shape === 'file') {
-    const parts = ['Source as captured', 'Requirements'].map((name) => section(spec.requirements, name));
-    return git(root, ['hash-object', '--stdin'], JSON.stringify(parts)).trim();
+    return git(root, ['hash-object', '--stdin'], JSON.stringify([spec.source, section(spec.plan, 'Requirements')])).trim();
   }
   const source = git(root, ['hash-object', '--', spec.requirementsPath]).trim();
   if (frontmatter(spec.requirements).source_format !== 'verbatim') return source;
@@ -678,9 +677,45 @@ function approvalDigest(root, spec) {
   return git(root, ['hash-object', '--stdin'], JSON.stringify([source, requirements])).trim();
 }
 
+// A single-file record keeps its plan above and its captured source below: from the first
+// "## Source as captured" to the end, the approval line aside, every line is source, so a heading the
+// captured words carry is never read as the plan's. `plan` is the record without its source, null
+// before planning; `source` is the lines under that heading.
+export function recordParts(text) {
+  const doc = layout(text);
+  const footer = doc.footer >= 0 ? doc.footer : doc.lines.length;
+  const at = doc.headings.find((h) => h.name === 'Source as captured' && h.at < footer)?.at ?? footer;
+  const head = doc.lines.slice(0, at);
+  const planned = layout(head.join('\n')).headings.some((h) => h.name === 'Requirements' || PLAN_SECTIONS.includes(h.name));
+  const source = doc.lines.slice(at + 1, footer);
+  return {
+    plan: planned ? [...head, ...doc.lines.slice(footer)].join(doc.eol) : null,
+    source: at < footer ? source.join(doc.eol) : null,
+    eol: doc.eol,
+  };
+}
+
+// A record's plan written back above its unchanged source, the approval line staying last.
+export function joinRecord(plan, text) {
+  const { eol } = recordParts(text);
+  const source = layout(text);
+  const at = source.headings.find((h) => h.name === 'Source as captured' && (source.footer < 0 || h.at < source.footer))?.at;
+  const end = source.footer >= 0 ? source.footer : source.lines.length;
+  const doc = layout(plan);
+  const trim = (lines) => {
+    const out = [...lines];
+    while (out.length && !out.at(-1).trim()) out.pop();
+    return out;
+  };
+  const head = trim(doc.footer >= 0 ? doc.lines.slice(0, doc.footer) : doc.lines);
+  const footer = doc.footer >= 0 ? [doc.lines[doc.footer]] : [];
+  const body = at === undefined ? [] : trim(source.lines.slice(at, end));
+  return [...head, ...(body.length ? ['', ...body] : []), ...(footer.length ? ['', ...footer] : [])].join(eol) + eol;
+}
+
 // A single file split into a folder's two files: the requirements file keeps the frontmatter but
-// `queue` and `status`, the title and the source; the plan gets those two keys, the title and every
-// section from "## Requirements" on, the approval line included. Before planning there is no plan.
+// `queue` and `status`, the title and the source; the plan gets those two keys, the title, the plan
+// sections and the approval line. Before planning there is no plan.
 export function splitRecord(text) {
   const doc = layout(text);
   const front = { requirements: [], plan: [] };
@@ -690,14 +725,19 @@ export function splitRecord(text) {
     if (key) owner = ['queue', 'status'].includes(key) ? front.plan : front.requirements;
     owner.push(line);
   }
-  const at = doc.headings.find((h) => h.name === 'Requirements')?.at ?? doc.lines.length;
-  const head = doc.lines.slice(doc.fmEnd + 1, at);
-  while (head.length && !head.at(-1).trim()) head.pop();
-  const title = head.find((l, i) => !doc.fence[doc.fmEnd + 1 + i] && /^# \S/.test(l));
+  const { plan, source } = recordParts(text);
+  const body = doc.lines.slice(doc.fmEnd + 1);
+  const firstSection = body.findIndex((l) => /^## /.test(l));
+  const titleAt = body.findIndex((l, i) => /^# \S/.test(l) && (firstSection < 0 || i < firstSection));
+  const heading = titleAt >= 0 ? [body[titleAt], ''] : [];
+  const sections = plan == null ? [] : plan.split(/\r?\n/).slice(doc.fmEnd + 1).filter((l, i) => i !== titleAt);
+  while (sections.length && !sections[0].trim()) sections.shift();
   const fm = (lines) => (lines.length ? ['---', ...lines, '---'] : []);
   const file = (lines) => lines.join(doc.eol).replace(/\s*$/, '') + doc.eol;
-  const plan = at < doc.lines.length ? file([...fm(front.plan), ...(title ? [title, ''] : []), ...doc.lines.slice(at)]) : null;
-  return { requirements: file([...fm(front.requirements), ...head]), plan };
+  return {
+    requirements: file([...fm(front.requirements), ...heading, ...(source == null ? [] : ['## Source as captured', ...source.split(/\r?\n/)])]),
+    plan: plan == null ? null : file([...fm(front.plan), ...heading, ...sections]),
+  };
 }
 
 // The archive's date folder for profile spec_grouping, from the key's date when the key is dated
@@ -767,7 +807,8 @@ export async function main(argv, root = process.cwd()) {
     for (const [before, after] of pairs) {
       const folder = after.endsWith('-plan.md');
       if (!existsSync(join(root, after)) || !(folder || isRecordFile(join(root, after)))) continue;
-      if (delivers(before && atRevision(root, mergeBase, before), readFileSync(join(root, after), 'utf8'))) keys.add(folder ? posix(dirname(after)) : after);
+      const plan = (text) => (folder || text == null ? text : recordParts(text).plan ?? '');
+      if (delivers(plan(before && atRevision(root, mergeBase, before)), plan(readFileSync(join(root, after), 'utf8')))) keys.add(folder ? posix(dirname(after)) : after);
     }
     for (const key of [...keys].sort()) console.log(key);
     return 0;
@@ -830,7 +871,7 @@ export async function main(argv, root = process.cwd()) {
     const number = Number(more[0]);
     if (command === 'move-question' && !(Number.isInteger(number) && number > 0)) throw new Error(`${more[0]} is not a question number`);
     const plan = command === 'move-question' ? moveQuestion(spec.plan, number, input) : replaceSection(spec.plan, more.join(' '), input);
-    writeFileSync(join(root, spec.planPath), plan);
+    writeFileSync(join(root, spec.planPath), spec.shape === 'file' ? joinRecord(plan, spec.requirements) : plan);
     console.log(command === 'move-question' ? `question ${number} moved under "## Answered questions" in ${spec.planPath}` : `"## ${more.join(' ').replace(/^#+\s*/, '')}" replaced in ${spec.planPath}`);
     return 0;
   }
@@ -852,7 +893,7 @@ export async function main(argv, root = process.cwd()) {
       remotes,
       itemRef: itemRefPattern(profile.tracker_item_ref),
     }),
-    ...lostLines(atRevision(root, 'HEAD', spec.planPath), spec.plan),
+    ...lostLines(((text) => (spec.shape === 'file' && text != null ? recordParts(text).plan : text))(atRevision(root, 'HEAD', spec.planPath)), spec.plan),
   ];
   if (profile.spec_checks && profile.spec_checks !== 'none') {
     const checks = (await import(pathToFileURL(resolve(root, profile.spec_checks)).href)).default;
