@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkPlan, itemRefPattern, lostLines, manifestSources, moveQuestion, openQuestions, parseProfile,
-  replaceSection, resolveSpec, specStatus, splitRecord, groupFolder, recordParts, nameKey,
+  replaceSection, resolveSpec, specStatus, splitRecord, groupFolder, recordParts, nameKey, bodyPlan, withBodyPlan,
 } from './spec.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./spec.mjs', import.meta.url));
@@ -597,4 +597,43 @@ test('archive moves a folder too, and refuses without an archive root', (t) => {
   write('intelligence/rules/dev-project-profile.md', '# Profile\n\n- specs_dir: doc/specs\n- spec_archive_dirs: doc/changes\n');
   assert.equal(spec('archive', '001').out, 'doc/changes/001-export\n');
   assert.equal(spec('status', '001').out, 'completed\n');
+});
+
+test('a plan in a pull request body sits under one "## Plan", replaced on a rerun with every other section kept', () => {
+  const body = '## Why\n\nBecause.\n\n## Manual Verification\n\n1. Run it.\n';
+  const once = withBodyPlan(body, sourcedPlan());
+  assert.ok(once.startsWith(body.trimEnd()));
+  assert.match(once, /\n## Plan\n\n### Requirements\n\n1\. Export rows\./);
+  assert.doesNotMatch(once, /^# Export/m);
+  assert.equal(bodyPlan(once), sourcedPlan().replace('# Export\n\n', '').trimEnd() + '\n');
+  const middle = withBodyPlan(`## Why\n\nBecause.\n\n## Plan\n\nold plan\n\n## Manual Verification\n\n1. Run it.\n`, ticked(sourcedPlan()));
+  assert.equal(middle.match(/^## Plan$/gm).length, 1);
+  assert.ok(middle.startsWith('## Why\n\nBecause.\n\n## Plan\n\n### Requirements'));
+  assert.ok(middle.endsWith('### Review findings\n\n## Manual Verification\n\n1. Run it.\n'));
+  assert.doesNotMatch(middle, /old plan/);
+  const again = withBodyPlan(middle, sourcedPlan());
+  assert.equal(again.match(/^## Plan$/gm).length, 1);
+  assert.equal(bodyPlan(again), bodyPlan(once));
+  assert.equal(bodyPlan(body), null);
+  assert.throws(() => bodyPlan('## Plan\n\na\n\n## Plan\n\nb\n'), /stands 2 times/);
+});
+
+test('status, check and the question commands read and write a pull request body plan', (t) => {
+  const { dir, write, spec } = repo(t, '- approval: explicit\n');
+  write('body.md', '## Why\n\nBecause.\n\n## Manual Verification\n\n1. Run it.\n');
+  assert.equal(spec('status', '--body', 'body.md').out, 'requirements\n');
+  write('plan.md', sourcedPlan().replace("'Open questions'", '').replace('## Open questions\n', '## Open questions\n\n1. Delimiter?\n   - Suggested: comma\n'));
+  assert.equal(spec('body-plan', '--body', 'body.md', '--from', 'plan.md').code, 0);
+  assert.equal(spec('status', '--body', 'body.md').out, 'blocked\n');
+  assert.equal(spec('open-questions', '--body', 'body.md').out, '1. Delimiter?\n1 open\n');
+  write('answer.md', 'Answer: comma\nChanged: step 1\n');
+  assert.equal(spec('move-question', '--body', 'body.md', '1', '--from', 'answer.md').code, 0);
+  assert.equal(spec('status', '--body', 'body.md').out, 'planned\n');
+  assert.deepEqual(spec('check', '--body', 'body.md'), { code: 0, out: 'check: ok\n', err: '' });
+  const text = readFileSync(join(dir, 'body.md'), 'utf8');
+  assert.match(text, /### Answered questions\n\n1\. Delimiter\?\n   - Answer: comma/);
+  assert.ok(text.startsWith('## Why\n\nBecause.\n\n## Manual Verification\n\n1. Run it.\n\n## Plan\n'));
+  write('body.md', text.replace(/- \[ \]/g, '- [x]'));
+  assert.equal(spec('status', '--body', 'body.md').out, 'completed\n');
+  assert.equal(spec('archive', '--body', 'body.md').code, 2);
 });

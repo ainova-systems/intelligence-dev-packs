@@ -51,4 +51,4 @@ Read-only review before commit or PR - findings only, never edits. It runs forke
 ## Constraints
 
 - Never moves its workspace or the refs it resolves against - no switch, commit, fetch or pull (`git-finalize-pr` > Isolation).
-- A diff mixing unrelated changes - the first finding is "split it".
+- A diff mixing changes unrelated to its task - the first finding names them for removal; the task itself stays one pull request, and its size is noted, never a reason to split it (`git-workflow`).
