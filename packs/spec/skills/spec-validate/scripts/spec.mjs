@@ -882,7 +882,9 @@ export async function main(argv, root = process.cwd()) {
     const text = readFileSync(path, 'utf8');
     if (command === 'body-plan') {
       if (opts.positional.length || !opts.from) throw new Error(USAGE);
-      writeFileSync(path, withBodyPlan(text, readFileSync(resolve(root, opts.from), 'utf8')));
+      const plan = readFileSync(resolve(root, opts.from), 'utf8');
+      if (!layout(plan).headings.some((h) => PLAN_SECTIONS.includes(h.name) || h.name === 'Requirements')) throw new Error(`${opts.from} holds no plan section; an empty plan never replaces one`);
+      writeFileSync(path, withBodyPlan(text, plan));
       console.log(`"## Plan" written in ${opts.body}`);
       return 0;
     }

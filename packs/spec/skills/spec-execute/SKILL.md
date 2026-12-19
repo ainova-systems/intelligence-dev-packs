@@ -16,7 +16,7 @@ Use the pointers in `spec-orchestration` > Delegate by pointers so every executo
 
 ## Preconditions (refuse, don't work around)
 
-Check on the spec's branch after Phase B, steps 1-3. Resolve the spec by key or exact path and confirm it is in `spec.mjs list --active`; a body plan is read and ticked in the pull request (`spec.mjs --body`). Archived specs are history. A queue marker never waives these checks.
+Check on the spec's branch after Phase B, steps 1-3. Resolve the spec by key or exact path and confirm it is in `spec.mjs list --active`; a pull request body plan is ticked where `spec-plan` writes it. Archived specs are history. A queue marker never waives these checks.
 
 - **The spec is ready for its mode**: `spec.mjs status <spec>` (`spec-validate`) reads `approved` or `in-progress`, or `planned` in supervised mode with the default `approval: implicit`, or `completed` when a fix is given; and `spec.mjs check <spec>` prints `check: ok`. `blocked` stops the whole run, the refusal naming each question `spec.mjs open-questions` lists, and `spec-answer` is the path; `stale` goes to `spec-plan`; any other `planned`, and `proposed`, go to `spec-approve`. An ambiguity that can be resolved is not a question; it is unfinished work.
 - Clean tree (`git status --porcelain`), apart from the spec's own files and, in supervised mode, the uncommitted work of its ticked steps; anything else dirty - stop and surface, never sweep foreign work in.

@@ -627,6 +627,8 @@ test('status, check and the question commands read and write a pull request body
   const { dir, write, spec } = repo(t, '- approval: explicit\n');
   write('body.md', '## Why\n\nBecause.\n\n## Manual Verification\n\n1. Run it.\n');
   assert.equal(spec('status', '--body', 'body.md').out, 'requirements\n');
+  write('empty.md', '# Plan\n');
+  assert.match(spec('body-plan', '--body', 'body.md', '--from', 'empty.md').err, /holds no plan section/);
   write('plan.md', sourcedPlan().replace("'Open questions'", '').replace('## Open questions\n', '## Open questions\n\n1. Delimiter?\n   - Suggested: comma\n'));
   assert.equal(spec('body-plan', '--body', 'body.md', '--from', 'plan.md').code, 0);
   assert.equal(spec('status', '--body', 'body.md').out, 'blocked\n');
