@@ -20,13 +20,13 @@
 //                                      plus the `Key: value` lines of the file, `Answer:` and `Changed:` among them
 //   spec.mjs replace-section <spec> <heading> --from <file>
 //                                      replaces the body of the plan's one "## <heading>" with the file
-//   spec.mjs promote <spec> [--slug <slug>]
-//                                      turns a single-file record into a folder of the same key
+//   spec.mjs promote <spec>            turns a single-file record <name>.md into the folder <name>/
 //   spec.mjs archive <spec>            moves a finished record to the first spec_archive_dirs root, under
 //                                      its spec_grouping folder, and prints the new path
 //
-// A spec is a folder holding <key>-requirements.md and <key>-plan.md, or a single file <key>.md whose
-// frontmatter reads source_format: verbatim and which holds both: the source, then the plan sections.
+// A spec is a folder holding <key>-requirements.md and <key>-plan.md, or a single file named as that
+// folder would be, plus .md, whose frontmatter reads source_format: verbatim and which holds both. A
+// file's key is read from its name by profile spec_folder (nameKey).
 // <spec> is a folder, one of its files, or a key or folder name looked up under profile specs_dir,
 // spec_active_dirs and spec_archive_dirs. The profile is dev-project-profile.md in a rules source of
 // intelligence.yaml, else in intelligence/rules/. It supplies approval, execution_mode, spec_folder,
@@ -607,14 +607,24 @@ function archiveGuard(root, roots, base = null) {
 
 const PAIR = /-(requirements|plan)\.md$/;
 
-// A single-file record is <key>.md, not one of a folder's two files, and marked as a verbatim intake.
+// A single-file record is named as its folder would be, is not one of a folder's two files, and is
+// marked as a verbatim intake.
 function isRecordFile(path) {
   return path.endsWith('.md') && !PAIR.test(path) && frontmatter(readFileSync(path, 'utf8')).source_format === 'verbatim';
 }
 
+// The key a spec folder's or single file's name starts with, by profile spec_folder: number - its
+// leading digits; date-id - <yyMMdd>, then the tracker item id when one follows (digits, or a
+// PROJ-123 key in its own case); date-slug - the whole name.
+export function nameKey(name, folder = 'number') {
+  if (folder === 'date-slug') return name;
+  const pattern = folder === 'date-id' ? /^\d{6}(?:-(?:[A-Z][A-Z0-9]*-\d+|\d+)(?=-|$))?/ : /^\d+(?=-|$)/;
+  return name.match(pattern)?.[0] ?? name;
+}
+
 // Only date groups are structural: <yyyy>, <yyyy>-Q<n> and <yyyy>/Q<n>. A project may also name a
 // nested archive as its own root.
-function records(root, roots, { activeOnly = false, key, base = null } = {}) {
+function records(root, roots, { activeOnly = false, key, base = null, folder = 'number' } = {}) {
   const found = new Set();
   const guard = archiveGuard(root, roots, base);
   const skip = (path) => activeOnly && (base ? guard.archived(path) : guard.inside(path));
@@ -624,7 +634,8 @@ function records(root, roots, { activeOnly = false, key, base = null } = {}) {
       const path = join(dir, entry.name);
       const rel = posix(relative(root, path));
       if (entry.isFile()) {
-        if ((!key || entry.name === `${key}.md`) && isRecordFile(path) && !skip(path)) found.add(rel);
+        const name = entry.name.slice(0, -3);
+        if ((!key || name === key || nameKey(name, folder) === key) && isRecordFile(path) && !skip(path)) found.add(rel);
         continue;
       }
       if (!entry.isDirectory() || roots.has(rel)) continue;
@@ -639,20 +650,20 @@ function records(root, roots, { activeOnly = false, key, base = null } = {}) {
   return [...found].sort();
 }
 
-export function resolveSpec(root, arg, specsDir = 'docs/specs') {
+export function resolveSpec(root, arg, specsDir = 'docs/specs', folder = 'number') {
   const roots = specsDir instanceof Map ? specsDir : specRoots(root, { specs_dir: specsDir });
   let path = resolve(root, arg);
   if (!existsSync(path)) {
-    const found = records(root, roots, { key: arg });
+    const found = records(root, roots, { key: arg, folder });
     if (found.length !== 1) throw new Error(found.length ? `${arg} names ${found.length} specs: ${found.join(', ')}` : `no spec ${arg} under ${[...roots.keys()].join(', ')}`);
     path = join(root, found[0]);
   }
   if (!isDir(path) && !PAIR.test(path)) {
     const rel = posix(relative(root, path));
-    if (!isRecordFile(path)) throw new Error(`${rel} is not a spec: a single-file record is <key>.md with "source_format: verbatim" in its frontmatter`);
+    if (!isRecordFile(path)) throw new Error(`${rel} is not a spec: a single-file record is <name>.md with "source_format: verbatim" in its frontmatter`);
     const text = readFileSync(path, 'utf8');
     const { plan, source } = recordParts(text);
-    return { shape: 'file', path: rel, dir: posix(dirname(rel)), key: basename(rel, '.md'), requirements: text, plan, source, requirementsPath: rel, planPath: rel };
+    return { shape: 'file', path: rel, dir: posix(dirname(rel)), key: nameKey(basename(rel, '.md'), folder), requirements: text, plan, source, requirementsPath: rel, planPath: rel };
   }
   const dir = isDir(path) ? path : dirname(path);
   const rel = posix(relative(root, dir));
@@ -758,7 +769,7 @@ function options(args) {
       out[args[i].slice(2)] = true;
       continue;
     }
-    const flag = args[i].match(/^--(from|base|feature|slug)$/)?.[1];
+    const flag = args[i].match(/^--(from|base|feature)$/)?.[1];
     if (flag) {
       if (!args[i + 1]?.trim() || args[i + 1].startsWith('--')) throw new Error(`--${flag} needs a value`);
       out[flag] = args[(i += 1)];
@@ -768,7 +779,7 @@ function options(args) {
   return out;
 }
 
-const USAGE = 'usage: spec.mjs list [--active] [--feature <name>] [--ready] | resolve|digest|status|check|open-questions <spec> | delivered [--base <ref>] | move-question <spec> <n> --from <file> | replace-section <spec> <heading> --from <file> | promote <spec> [--slug <slug>] | archive <spec>';
+const USAGE = 'usage: spec.mjs list [--active] [--feature <name>] [--ready] | resolve|digest|status|check|open-questions <spec> | delivered [--base <ref>] | move-question <spec> <n> --from <file> | replace-section <spec> <heading> --from <file> | promote <spec> | archive <spec>';
 
 export async function main(argv, root = process.cwd()) {
   const [command, ...rest] = argv;
@@ -777,10 +788,10 @@ export async function main(argv, root = process.cwd()) {
   const profile = readProfile(roots);
   const specs = specRoots(root, profile);
   if (command === 'list') {
-    if (opts.positional.length || opts.base || opts.from || opts.slug) throw new Error(USAGE);
-    for (const path of records(root, specs, { activeOnly: opts.active, base: opts.active ? archiveBase(root, profile, specs) : null })) {
+    if (opts.positional.length || opts.base || opts.from) throw new Error(USAGE);
+    for (const path of records(root, specs, { activeOnly: opts.active, base: opts.active ? archiveBase(root, profile, specs) : null, folder: profile.spec_folder })) {
       if (opts.feature || opts.ready) {
-        const spec = resolveSpec(root, path, specs);
+        const spec = resolveSpec(root, path, specs, profile.spec_folder);
         const plan = frontmatter(spec.plan);
         if (opts.feature && (plan.feature ?? frontmatter(spec.requirements).feature) !== opts.feature) continue;
         if (opts.ready && plan.queue !== 'ready') continue;
@@ -815,8 +826,7 @@ export async function main(argv, root = process.cwd()) {
   }
   const [arg, ...more] = opts.positional;
   if (!arg || !['resolve', 'digest', 'status', 'check', 'open-questions', 'move-question', 'replace-section', 'promote', 'archive'].includes(command)) throw new Error(USAGE);
-  if (opts.slug && command !== 'promote') throw new Error(USAGE);
-  const spec = resolveSpec(root, arg, specs);
+  const spec = resolveSpec(root, arg, specs, profile.spec_folder);
   if (command === 'resolve' || command === 'digest') {
     console.log(command === 'resolve' ? spec.path : approvalDigest(root, spec));
     return 0;
@@ -830,10 +840,7 @@ export async function main(argv, root = process.cwd()) {
   if (guard && (guard.archived(join(root, spec.path)) || guard.archived(join(root, spec.planPath)))) throw new Error(`archived spec ${spec.path} is read-only`);
   if (command === 'promote') {
     if (spec.shape !== 'file') throw new Error(`${spec.path} is already a folder`);
-    if (opts.slug && !/^[a-z0-9][a-z0-9-]*$/.test(opts.slug)) throw new Error(`--slug ${opts.slug} is not lowercase kebab-case`);
-    const name = profile.spec_folder === 'date-slug' ? spec.key : opts.slug && `${spec.key}-${opts.slug}`;
-    if (!name) throw new Error('promote needs --slug <slug>: the folder is <key>-<slug> unless spec_folder is date-slug');
-    const target = posix(join(spec.dir, name));
+    const target = posix(join(spec.dir, basename(spec.path, '.md')));
     if (existsSync(join(root, target))) throw new Error(`${target} already exists`);
     const { requirements, plan } = splitRecord(spec.requirements);
     mkdirSync(join(root, target), { recursive: true });

@@ -8,7 +8,7 @@ argument-hint: "<task description, brief, or feature name>"
 
 The manual intake, for a change no tracker item covers: something settled in a conversation, a decision from a call, a defect found in passing. Ambiguous scope triggers a grill - a relentless, checkpointed interview. When a tracker item exists or could be made, `spec-pull` is the intake instead - it carries provenance and drift keys this path cannot, so say that out loud before proceeding.
 
-It produces the requirements - `NNN-requirements.md`, or the single file `<key>.md` under profile `spec_min_level: file` (`spec-discipline`) - and hands to `spec-plan`, which writes the plan beside or into it - the same second half `spec-pull` hands to, so the chain reads identically whichever intake ran.
+It produces the requirements - `NNN-requirements.md`, or the single file `<name>.md` under profile `spec_min_level: file` (`spec-discipline`) - and hands to `spec-plan`, which writes the plan beside or into it - the same second half `spec-pull` hands to, so the chain reads identically whichever intake ran.
 
 For a scope update, append the new words with attribution to the existing capture. Keep earlier answers and the spec key. A legacy spec keeps its original format (`spec-discipline`).
 
