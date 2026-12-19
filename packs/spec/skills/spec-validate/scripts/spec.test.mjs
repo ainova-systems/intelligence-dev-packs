@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkPlan, itemRefPattern, lostLines, manifestSources, moveQuestion, openQuestions, parseProfile,
-  replaceSection, resolveSpec, specStatus,
+  replaceSection, resolveSpec, specStatus, splitRecord, groupFolder, recordParts, nameKey,
 } from './spec.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./spec.mjs', import.meta.url));
@@ -333,7 +333,7 @@ test('resolve and list find exact keys and feature history in active and archive
   make(duplicate, '261217-export', 'other');
   const ambiguous = spec('resolve', '261217-export');
   assert.equal(ambiguous.code, 2);
-  assert.match(ambiguous.err, /names 2 spec folders/);
+  assert.match(ambiguous.err, /names 2 specs/);
   assert.equal(spec('resolve', current).out, `${current}\n`);
   write(`${current}/261217-export-plan.md`, ticked(sourcedPlan()));
   assert.equal(spec('delivered', '--base', 'main').out, `${current}\n`);
@@ -433,4 +433,168 @@ test('move-question and replace-section write the plan; an unknown spec or comma
   const unknown = spec('status', '009');
   assert.deepEqual([unknown.code, unknown.err], [2, 'spec: no spec 009 under doc/specs\n']);
   assert.equal(spec('approve', '001').code, 2);
+});
+
+// A single-file record: the plan sections, then the captured source to the end, in one <name>.md.
+const source = captured.split('---\n')[2];
+const record = (planned = true, words = source) => `---\nsource_format: verbatim\nqueue: ready\n---\n# Export\n\n${planned ? `${sourcedPlan().replace('# Export\n\n', '').trimEnd()}\n\n` : ''}${words}`;
+
+test('a single-file record is found by its key beside folders, and reads and checks like a folder', (t) => {
+  const { write, spec } = repo(t);
+  const file = 'doc/specs/2026/Q4/261217-export.md';
+  write('doc/specs/README.md', '# Specs\n');
+  write('doc/specs/notes.md', '---\ntitle: notes\n---\n');
+  write(file, record(false));
+  assert.equal(spec('resolve', '261217-export').out, `${file}\n`);
+  assert.equal(spec('list').out, `doc/specs/001-export\n${file}\n`);
+  assert.equal(spec('status', '261217-export').out, 'requirements\n');
+  assert.match(spec('resolve', 'doc/specs/notes.md').err, /notes\.md is not a spec/);
+  write(file, record());
+  assert.equal(spec('status', file).out, 'planned\n');
+  assert.deepEqual(spec('check', '261217-export'), { code: 0, out: 'check: ok\n', err: '' });
+  assert.equal(spec('list', '--ready').out, `${file}\n`);
+  write('approach.md', 'The export module changes, after `src/export/csv.ts`.\n');
+  assert.equal(spec('replace-section', '261217-export', 'Approach', '--from', 'approach.md').code, 0);
+  assert.equal(spec('check', '261217-export').out, 'check: ok\n');
+  write(file, ticked(record()));
+  assert.equal(spec('status', '261217-export').out, 'completed\n');
+  assert.equal(spec('delivered', '--base', 'main').out, `${file}\n`);
+});
+
+test('a heading inside a single file\'s captured source is never read as the plan\'s', (t) => {
+  const { dir, write, spec } = repo(t, '- approval: explicit\n');
+  const file = 'doc/specs/261217-export.md';
+  const words = `${source}\n## Requirements\n\n- the item's own list\n\n## Open questions\n\n- the item's own question\n\n## Work steps\n\n- [x] 1. the item's own step\n`;
+  write(file, record(false, words));
+  assert.equal(spec('status', file).out, 'requirements\n');
+  write(file, record(true, words));
+  assert.equal(spec('status', file).out, 'planned\n');
+  assert.deepEqual(spec('check', file), { code: 0, out: 'check: ok\n', err: '' });
+  const digest = spec('digest', file).out.trim();
+  write(file, record(true, words.replace("the item's own list", 'another list')));
+  assert.notEqual(spec('digest', file).out.trim(), digest);
+  write(file, `${record(true, words)}\napproved: maintainer 2026-12-19 ${digest}\n`);
+  assert.equal(spec('status', file).out, 'approved\n');
+  write('answer.md', 'Approach rewritten.\n');
+  assert.equal(spec('replace-section', file, 'Approach', '--from', 'answer.md').code, 0);
+  const written = readFileSync(join(dir, file), 'utf8');
+  assert.ok(written.endsWith(`${words.trimEnd()}\n\napproved: maintainer 2026-12-19 ${digest}\n`));
+  assert.match(written, /## Approach\n\nApproach rewritten\.\n\n## Work steps/);
+  assert.equal(spec('status', file).out, 'approved\n');
+  assert.equal(spec('delivered', '--base', 'main').out, '');
+  assert.equal(spec('promote', file).out, 'doc/specs/261217-export\n');
+  const promoted = readFileSync(join(dir, 'doc/specs/261217-export/261217-requirements.md'), 'utf8');
+  assert.ok(promoted.endsWith(words.trimEnd() + '\n'));
+  assert.doesNotMatch(readFileSync(join(dir, 'doc/specs/261217-export/261217-plan.md'), 'utf8'), /the item's own/);
+});
+
+test('a single-file record opens with its requirements and keeps text under its source', () => {
+  const inspect = (text) => {
+    const parts = recordParts(text);
+    return checkPlan({ shape: 'file', dir: 'doc/specs', key: '261217-export', requirements: text, plan: parts.plan, source: parts.source }, LAYER);
+  };
+  assert.deepEqual(inspect(record()), []);
+  assert.ok(inspect(record().replace('## Requirements\n\n1.', '## Notes\n\nx\n\n## Requirements\n\n1.')).includes('a verbatim intake needs one "## Requirements" section first in the plan'));
+  assert.ok(inspect(record(true, '## Source as captured\n\n')).includes('no text under "## Source as captured" in the record'));
+});
+
+test('a single file\'s approval binds its source and requirements, never its ticks', (t) => {
+  const { write, spec } = repo(t, '- approval: explicit\n');
+  const file = 'doc/specs/261217-export.md';
+  write(file, record());
+  assert.equal(spec('status', file).out, 'planned\n');
+  const footer = `\napproved: maintainer 2026-12-19 ${spec('digest', file).out.trim()}\n`;
+  write(file, `${record()}${footer}`);
+  assert.equal(spec('status', file).out, 'approved\n');
+  assert.equal(spec('check', file).out, 'check: ok\n');
+  write(file, `${ticked(record())}${footer}`);
+  assert.equal(spec('status', file).out, 'completed\n');
+  write(file, `${record().replace('Include totals.\n   -', 'Include averages.\n   -')}${footer}`);
+  assert.equal(spec('status', file).out, 'stale\n');
+  write(file, `${record().replace('Export rows.\n\nComment', 'Export all rows.\n\nComment')}${footer}`);
+  assert.equal(spec('status', file).out, 'stale\n');
+});
+
+test('promote turns a single file into a folder of the same key, plan keys moving to the plan', (t) => {
+  const split = splitRecord(record());
+  assert.equal(split.requirements, `---\nsource_format: verbatim\n---\n${captured.split('---\n')[2].replace('## Source', '# Export\n\n## Source')}`);
+  assert.ok(split.plan.startsWith('---\nqueue: ready\n---\n# Export\n\n## Requirements\n'));
+  assert.equal(splitRecord(record(false)).plan, null);
+
+  const { dir, write, spec } = repo(t, '- spec_folder: date-id\n');
+  const name = 'doc/specs/2026/Q4/261219-92-sync-link-newlines';
+  write(`${name}.md`, record());
+  assert.equal(spec('resolve', '261219-92').out, `${name}.md\n`);
+  assert.equal(spec('promote', '261219-92').out, `${name}\n`);
+  assert.equal(existsSync(join(dir, `${name}.md`)), false);
+  assert.ok(existsSync(join(dir, name, '261219-92-requirements.md')) && existsSync(join(dir, name, '261219-92-plan.md')));
+  assert.equal(spec('resolve', '261219-92').out, `${name}\n`);
+  assert.equal(spec('check', '261219-92').out, 'check: ok\n');
+  assert.equal(spec('status', '261219-92').out, 'planned\n');
+  assert.equal(spec('list', '--ready').out, `${name}\n`);
+  assert.match(spec('promote', '261219-92').err, /already a folder/);
+  write('doc/specs/261219-93.md', record(false));
+  assert.equal(spec('resolve', '261219-93').out, 'doc/specs/261219-93.md\n');
+  assert.equal(spec('promote', '261219-93').out, 'doc/specs/261219-93\n');
+  assert.equal(spec('status', '261219-93').out, 'requirements\n');
+});
+
+test('a single file and its folder share one name, and the key is read from it by spec_folder', (t) => {
+  assert.equal(nameKey('007-export'), '007');
+  assert.equal(nameKey('007'), '007');
+  assert.equal(nameKey('261219-92-sync-link-newlines', 'date-id'), '261219-92');
+  assert.equal(nameKey('261219-PROJ-12-sync', 'date-id'), '261219-PROJ-12');
+  assert.equal(nameKey('261219-sync-links', 'date-id'), '261219');
+  assert.equal(nameKey('261219-export', 'date-slug'), '261219-export');
+  const { write, spec } = repo(t, '- spec_folder: date-slug\n');
+  write('doc/specs/261217-export.md', record(false));
+  assert.equal(spec('promote', '261217-export').out, 'doc/specs/261217-export\n');
+  assert.equal(spec('status', '261217-export').out, 'requirements\n');
+  write('doc/specs/261218-import.md', record(false));
+  write('doc/specs/261218-import/261218-import-requirements.md', captured);
+  assert.match(spec('resolve', '261218-import').err, /names 2 specs/);
+});
+
+test('the archive folder follows spec_grouping, from the key date when the key is dated', () => {
+  assert.equal(groupFolder('year-quarter', '261217-export', 'date-slug'), '2026/Q4');
+  assert.equal(groupFolder('quarterly', '260201-42', 'date-id'), '2026-Q1');
+  assert.equal(groupFolder('yearly', '001', 'number', '2027-05-03'), '2027');
+  assert.equal(groupFolder('year-quarter', '261217-export', 'number', '2027-05-03'), '2027/Q2');
+  assert.equal(groupFolder('flat', '001'), '');
+  assert.throws(() => groupFolder('monthly', '001'), /not flat, yearly, quarterly or year-quarter/);
+});
+
+test('archive moves a finished record under its date folder, and it stays writable until the move reaches the base', (t) => {
+  const { dir, git, write, spec } = repo(t, '- spec_folder: date-slug\n- spec_archive_dirs: doc/changes\n- spec_grouping: year-quarter\n');
+  const file = 'doc/specs/261217-export.md';
+  const moved = 'doc/changes/2026/Q4/261217-export.md';
+  write(file, record());
+  assert.match(spec('archive', file).err, /reads planned; only a completed, cancelled or superseded spec moves/);
+  write(file, ticked(record()));
+  git('add', '.');
+  git('commit', '-q', '-m', 'record');
+  git('update-ref', 'refs/remotes/origin/HEAD', 'HEAD');
+  git('switch', '-q', '-c', 'feature');
+  assert.equal(spec('archive', '261217-export').out, `${moved}\n`);
+  assert.equal(existsSync(join(dir, file)), false);
+  assert.equal(spec('resolve', '261217-export').out, `${moved}\n`);
+  assert.equal(spec('list', '--active').out, `${moved}\ndoc/specs/001-export\n`);
+  write('findings.md', 'A finding.\n');
+  assert.equal(spec('replace-section', '261217-export', 'Review findings', '--from', 'findings.md').code, 0);
+  assert.equal(spec('delivered', '--base', 'main').out, `${moved}\n`);
+  assert.match(spec('archive', '261217-export').err, /already under an archive root/);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'archived');
+  git('update-ref', 'refs/remotes/origin/HEAD', 'HEAD');
+  assert.equal(spec('list', '--active').out, 'doc/specs/001-export\n');
+  assert.match(spec('replace-section', '261217-export', 'Review findings', '--from', 'findings.md').err, /archived spec .* is read-only/);
+});
+
+test('archive moves a folder too, and refuses without an archive root', (t) => {
+  const { write, spec } = repo(t);
+  write('doc/specs/001-export/001-plan.md', ticked(plan()));
+  assert.match(spec('archive', '001').err, /names no spec_archive_dirs root/);
+  write('intelligence/rules/dev-project-profile.md', '# Profile\n\n- specs_dir: doc/specs\n- spec_archive_dirs: doc/changes\n');
+  assert.equal(spec('archive', '001').out, 'doc/changes/001-export\n');
+  assert.equal(spec('status', '001').out, 'completed\n');
 });

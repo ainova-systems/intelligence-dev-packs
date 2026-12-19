@@ -138,7 +138,7 @@ Defects found in the pack text and not fixed in the release that found them, eac
 
 ### Spec writes after planning have no place to land on the protected base
 
-**Problem.** In projects without a `spec_archive_skill`, `git-merge-pr` switches to the base and then hands to `spec-close`, which writes `status: completed` in autonomous mode and may update docs, with nothing able to commit them there, so the next run finds a dirty base. The same holds before execution: in autonomous mode `spec-approve` writes `status: approved` into a spec `spec-execute-next` reads from the base, while that skill's preflight halts on the uncommitted write.
+**Problem.** In projects with neither a `spec_archive_skill` nor `spec_archive: move` (which archives inside the delivering pull request), `git-merge-pr` switches to the base and then hands to `spec-close`, which writes `status: completed` in autonomous mode and may update docs, with nothing able to commit them there, so the next run finds a dirty base. The same holds before execution: in autonomous mode `spec-approve` writes `status: approved` into a spec `spec-execute-next` reads from the base, while that skill's preflight halts on the uncommitted write.
 
 **Shape.** A spec's post-planning writes land in a commit that reaches the base: the spec's own pull request before merge where the state is known then, or profile `direct_lane` for the spec area.
 

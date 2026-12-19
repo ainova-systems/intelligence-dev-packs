@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A spec can be one file, named as its folder would be (`261219-92-sync-link-newlines.md`), holding the requirements, plan, questions and captured source: profile `spec_min_level: file` gives every change a record, one file below the spec threshold and a folder past it, and `spec-plan` promotes a file to a folder in place, keeping its key. `spec.mjs` resolves, lists, checks, digests and reports delivery for both shapes.
+- Profile `spec_archive: move` moves a finished spec, inside the pull request that delivers it, to the first `spec_archive_dirs` root under its `spec_grouping` folder, so `spec-close` only confirms; `spec_grouping: year-quarter` nests that folder as `<yyyy>/Q<n>/`. `spec-init` recommends `docs/todo/` and `docs/changes/<yyyy>/Q<n>/`, single-file records and `<yyMMdd>-<item id>-<slug>` names (`spec_folder: date-id`) to new projects.
+
 ## [0.21.0] - 2026-12-18
 
 Agents call a pull request ready only when it is accept-ready, and ask about a release after every merge.
