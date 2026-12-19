@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-19
+
+Small changes plan in the pull request body, and agents drive work to one accept-ready pull request without stopping for approvals.
+
 ### Added
 
 - Under `spec_min_level: none`, a change below the spec threshold gets no repository record: `spec-plan` writes its plan into the pull request body under one `## Plan`, replaced on a rerun with every other section kept, or returns it to the caller when no pull request exists. `spec.mjs` reads, checks and edits that plan with `--body <file>` and writes it with `body-plan`.
