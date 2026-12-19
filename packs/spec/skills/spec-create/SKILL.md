@@ -44,6 +44,6 @@ If the project has no docs substrate yet (no `model.md` / `features/` / `specs/`
 - Decisions made while grilling - `spec-decision`.
 
 ## Constraints
-- A spec is required only past the threshold (multi-module, contract change, migration risk, new feature), or for every change when profile `spec_min_level` asks for one. For a small clear task with no record required, say so and offer direct execution.
+- A spec is required only past the threshold (multi-module, contract change, migration risk, new feature), or for every change when profile `spec_min_level` asks for one. For a small clear task with no record required, say so: its plan goes in the pull request body or back to the caller (`spec-discipline`).
 - Never invent structure: the closest shipped sibling spec is the template. No sibling and no profile - use the default and say so.
 - Never start implementation in this skill, even the "obvious" parts.

@@ -16,7 +16,7 @@ The profile keeps `specs_dir` as the primary root. Add comma-separated repositor
 
 ## Record shapes and archival
 
-A spec is a folder of two files or, under profile `spec_min_level: file`, a single `<name>.md`, named as its folder would be, for a change below the spec threshold; `spec_min_level: folder` makes every change a folder, and the default `none` keeps today's behavior. `spec-plan` promotes a single file to a folder of the same name and key when the change grows. The recommended name for every record is `<yyMMdd>-<item id>-<slug>` (`spec_folder: date-id`).
+A spec is a folder of two files or, under profile `spec_min_level: file`, a single `<name>.md`, named as its folder would be, for a change below the spec threshold; `spec_min_level: folder` makes every change a folder, and under the default `none` it gets no repository record, its plan going in the pull request body. `spec-plan` promotes a single file to a folder of the same name and key when the change grows. The recommended name for every record is `<yyMMdd>-<item id>-<slug>` (`spec_folder: date-id`).
 
 With `spec_archive: move`, the pull request that delivers a spec also moves it to the first `spec_archive_dirs` root under its `spec_grouping` folder, so a protected base needs no post-merge commit and `spec-close` only confirms. Projects may instead set `spec_archive_skill` to hand all post-merge writes to their own skill. With neither, `spec-close` follows the existing project convention.
 

@@ -16,7 +16,7 @@ Use the pointers in `spec-orchestration` > Delegate by pointers so every executo
 
 ## Preconditions (refuse, don't work around)
 
-Check on the spec's branch after Phase B, steps 1-3. Resolve the spec by key or exact path and confirm it is in `spec.mjs list --active`; a body plan lives in the pull request (`spec.mjs --body`). Archived specs are history. A queue marker never waives these checks.
+Check on the spec's branch after Phase B, steps 1-3. Resolve the spec by key or exact path and confirm it is in `spec.mjs list --active`; a body plan is read and ticked in the pull request (`spec.mjs --body`). Archived specs are history. A queue marker never waives these checks.
 
 - **The spec is ready for its mode**: `spec.mjs status <spec>` (`spec-validate`) reads `approved` or `in-progress`, or `planned` in supervised mode with the default `approval: implicit`, or `completed` when a fix is given; and `spec.mjs check <spec>` prints `check: ok`. `blocked` stops the whole run, the refusal naming each question `spec.mjs open-questions` lists, and `spec-answer` is the path; `stale` goes to `spec-plan`; any other `planned`, and `proposed`, go to `spec-approve`. An ambiguity that can be resolved is not a question; it is unfinished work.
 - Clean tree (`git status --porcelain`), apart from the spec's own files and, in supervised mode, the uncommitted work of its ticked steps; anything else dirty - stop and surface, never sweep foreign work in.
@@ -43,7 +43,7 @@ Without a pull request, reuse the spec's existing branch or name it `<prefix><sp
 
 1. **Unit of work = a testable slice** (backend entity + endpoints + tests in one shot; a full frontend feature in one shot) - never split by layer.
 2. **Parallel by default**: disjoint file sets spawn subagents in one batch; serialize only on real dependencies.
-3. **Prompts are pointers, not instructions** (`spec-orchestration` > Delegate by pointers). Each prompt: goal (one sentence) + read-first list (every rule file the step depends on, by name; the feature-doc section; the plan step; precedent paths with the verbatim line "Start by reading `<sibling>`. Copy its structure verbatim. Adapt only fields / labels / types.") + the inline skills to invoke + scope fence (in/out files). A long prompt has usually started explaining.
+3. **Prompts are pointers, not instructions** (`spec-orchestration` > Delegate by pointers). Each prompt: goal (one sentence) + read-first list (every rule file the step depends on, by name; the feature-doc section; the plan step; precedent paths with the verbatim line "Start by reading `<sibling>`. Copy its structure verbatim. Adapt only fields / labels / types.") + the inline skills to invoke + scope fence (in/out files).
 4. **Cross-cutting consistency gate before every commit point**: grep every removed/renamed symbol across the whole tree (backend, frontend, tests, docs, spec). Subagents see only their scope; only the orchestrator catches cross-layer drift.
 5. **Verify per slice** via `dev-run-tests` (scoped); full suite at phase boundaries. **A work step is ticked only when a re-run of its gate comes back dry.** Each within-scope rework is one line in the plan's `## Corrections` - what was wrong, what was done, its source (`auto` from a gate, `dev` from a review comment naming an in-scope defect), and the root cause. Anything else takes its route in `spec-orchestration` > Where a finding goes.
 6. **Tick `## Work steps` boxes in the plan** as slices land - ticked progress is what makes execution resumable.
@@ -66,7 +66,7 @@ Apply every needed doc update automatically (via `spec-document` conventions) so
 
 **`autonomous`**, or **`supervised`** with `execute_through: pr`, where the developer's go-ahead to this skill is the one yes for the commits, the PR and finalize:
 
-1. Commit Phase D's doc and plan updates via `git-commit-push`, so finalize never meets a dirty plan. Push, then run `git-open-pr` to refresh the same pull request or open one if absent. For a reused pull request confirm the same number, head and base.
+1. Commit Phase D's doc and plan updates via `git-commit-push`, so finalize never meets a dirty plan. Push, then run `git-open-pr` to refresh the same pull request or open one if absent. For a reused pull request confirm the same number, head and base. Other archival is `spec-close`'s, after merge.
 2. Run `git-finalize-pr` - it drives the rounds until CI is green and every success factor the project declares holds on one head commit (`git-verify-pr`, `git-review-pr`), then hands to `git-complete-pr` for the threads and the one outcome. A stage that fails sends the PR back into a round; it never ends "green but unverified".
 3. Report (`dev-working-with-people`): PR URL, outcome label, the factors present, anything that needs the owner. Never merge. Final close (`spec-close`) runs after the owner accepts and the PR merges, not here.
 

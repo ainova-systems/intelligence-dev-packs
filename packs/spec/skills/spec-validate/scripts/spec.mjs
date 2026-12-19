@@ -732,7 +732,7 @@ export function joinRecord(plan, text) {
 }
 
 // A plan kept in a pull request body (spec-discipline: no record below the threshold): the body's
-// one "## Plan" section, its "###" headings read back as the plan's "##" sections. Null without one.
+// one "## Plan" section, every heading in it read back one level up. Null without one.
 export function bodyPlan(body) {
   const doc = layout(body);
   const found = doc.headings.filter((h) => h.name === 'Plan');
@@ -740,7 +740,7 @@ export function bodyPlan(body) {
   if (!found.length) return null;
   const start = found[0].at + 1;
   const end = doc.headings.find((h) => h.at > found[0].at)?.at ?? doc.lines.length;
-  const lines = doc.lines.slice(start, end).map((l, i) => (!doc.fence[start + i] && /^### /.test(l) ? l.slice(1) : l));
+  const lines = doc.lines.slice(start, end).map((l, i) => (!doc.fence[start + i] && /^#{3,6} /.test(l) ? l.slice(1) : l));
   while (lines.length && !lines[0].trim()) lines.shift();
   while (lines.length && !lines.at(-1).trim()) lines.pop();
   return lines.join(doc.eol) + doc.eol;

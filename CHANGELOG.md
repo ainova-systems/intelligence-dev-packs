@@ -7,14 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Under `spec_min_level: none`, a change below the spec threshold gets no repository record: `spec-plan` writes its plan into the pull request body under one `## Plan`, replaced on a rerun with every other section kept, or returns it to the caller when no pull request exists. `spec.mjs` reads, checks and edits that plan with `--body <file>` and writes it with `body-plan`.
+
 ### Changed
 
 - Agents drive work to an accept-ready pull request without stopping for approvals on the way: a non-blocking choice takes the recommended option and is reported as made, and the owner is asked only to accept (a merge, a release, a cutover of a live system) or for a decision nothing in the repository settles. `spec-execute-next` proceeds with its pick and names the runner-up.
 - A task is delivered as one pull request: agents never propose or split it into a series of pull requests unless the owner asks, and reviews note a pull request's size without demanding a split.
-
-### Fixed
-
-- Under `spec_min_level: none`, a change below the spec threshold gets no repository record: `spec-plan` writes its plan into the pull request body under one `## Plan`, replaced on a rerun with every other section kept, or returns it to the caller when no pull request exists. `spec.mjs` reads, checks and edits that plan with `--body <file>` and writes it with `body-plan`.
 
 ## [0.22.0] - 2026-12-19
 

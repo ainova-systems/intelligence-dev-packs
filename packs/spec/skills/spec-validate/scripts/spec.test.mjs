@@ -616,6 +616,11 @@ test('a plan in a pull request body sits under one "## Plan", replaced on a reru
   assert.equal(bodyPlan(again), bodyPlan(once));
   assert.equal(bodyPlan(body), null);
   assert.throws(() => bodyPlan('## Plan\n\na\n\n## Plan\n\nb\n'), /stands 2 times/);
+  const nested = sourcedPlan().replace('## Work steps\n', '## Work steps\n\n### Phase 1\n');
+  let written = withBodyPlan(body, nested);
+  for (let i = 0; i < 4; i += 1) written = withBodyPlan(written, bodyPlan(written));
+  assert.match(written, /^#### Phase 1$/m);
+  assert.equal(bodyPlan(written), nested.replace('# Export\n\n', '').trimEnd() + '\n');
 });
 
 test('status, check and the question commands read and write a pull request body plan', (t) => {
