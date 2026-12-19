@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-19
+
+A change can be recorded in one file, named like its folder, and archived inside the pull request that delivers it.
+
 ### Added
 
 - A spec can be one file, named as its folder would be (`261219-92-sync-link-newlines.md`), holding the requirements, plan, questions and captured source: profile `spec_min_level: file` gives every change a record, one file below the spec threshold and a folder past it, and `spec-plan` promotes a file to a folder in place, keeping its key. `spec.mjs` resolves, lists, checks, digests and reports delivery for both shapes.
