@@ -16,7 +16,7 @@ The spec pack depends on core. If the project has no filled `dev-project-profile
 
 1. **Learn from the project first.** If the repo already has a docs structure (`docs/`, `Documentation/`, a docs rule, sibling feature docs), **adopt it** - search first, read two sibling docs, mimic don't invent. A mature existing structure wins over the default; do not restructure what already works.
 2. **Profile** pins paths when ambiguous: `specs_dir`, `features_dir`, `rules_dir`, `decisions_dir`, `spec_grouping`.
-3. **Greenfield default** = the ai-first-docs tree (see `references/docs-tree.md`): `docs/` with `model.md`, `glossary.md`, `rules/R-NNN-*.md`, `features/<feature>.md`, `specs/NNN-<feature>/{NNN-requirements,NNN-plan}.md`, `decisions/` (date-named `yyMMdd-*.md` by default), `architecture/`, `guides/`, `_inbox/`.
+3. **Greenfield default** = the ai-first-docs tree (see `references/docs-tree.md`): `docs/` with `model.md`, `glossary.md`, `rules/R-NNN-*.md`, `features/<feature>.md`, specs in `todo/` and `changes/<yyyy>/Q<n>/` with single-file records by default, recorded in the profile as that reference's recommended keys, `decisions/` (date-named `yyMMdd-*.md` by default), `architecture/`, `guides/`, `_inbox/`.
 
 ## The layered model (what this skill owns)
 
@@ -42,7 +42,7 @@ Ordered by how strongly each constrains an agent: an agent follows an executable
 ## Scope / hand-off
 
 - Core pack setup (profile, labels, PR template, harness permission rules) - `dev-init`.
-- Creating a change spec inside the scaffolded `specs/` - `spec-create`.
+- Creating a change spec inside the scaffolded specs root - `spec-create`.
 - Layer-A executable constraints (lint, boundary, contract tests) - out of scope; separate setup.
 - Keeping docs in sync with code afterwards - `spec-audit-docs`.
 

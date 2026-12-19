@@ -77,7 +77,7 @@ With it, the flow runs in one of two execution modes (profile `execution_mode`):
 
 **Supervised (default)** - `spec-pull` copies the tracker description and comments verbatim with attribution. `spec-create` captures a brief and answers the same way. Following the [intake decision](docs/decisions/261107-intake-copies-tracker-text-verbatim.md), `spec-plan` writes numbered requirements with sources and maps each to a step or question. `spec-validate` sends repository errors back to planning. `spec-answer` handles decisions. Older specs keep their requirements in the original file.
 
-A plan with no open question authorizes supervised work by default. `spec-execute` leaves the changes uncommitted on the feature branch. Projects can require explicit approval or continue through a pull request. The [spec pack](packs/spec/README.md) describes lookup and project-owned archival.
+A plan with no open question authorizes supervised work by default. `spec-execute` leaves the changes uncommitted on the feature branch. Projects can require explicit approval or continue through a pull request. The [spec pack](packs/spec/README.md) describes lookup, single-file records for small changes, and archival inside the delivering pull request.
 
 **Autonomous** - the owner touches the work at three gates; everything between runs unattended.
 

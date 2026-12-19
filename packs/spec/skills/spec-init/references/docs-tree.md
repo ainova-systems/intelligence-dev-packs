@@ -14,9 +14,11 @@ repo-root/
     ├── glossary.md           # ubiquitous language (source of names)
     ├── rules/R-NNN-*.md      # atomic business rules; one rule = one contract test (1:1)
     ├── features/<feature>.md # what a feature does TODAY (behavior baseline) + EARS criteria
-    ├── specs/NNN-<feature>/  # change workflow (Spec-Driven Development)
-    │   ├── NNN-requirements.md  # verbatim source and provenance
-    │   └── NNN-plan.md          # sourced requirements, coverage, approach, steps, questions and corrections
+    ├── todo/                 # active specs (Spec-Driven Development); one root per queue when several
+    │   ├── <key>.md          #   single-file record: verbatim source, sourced requirements, plan, questions
+    │   └── <key>-<slug>/     #   a spec past the threshold: <key>-requirements.md (verbatim source)
+    │                         #   + <key>-plan.md (requirements, coverage, approach, steps, questions)
+    ├── changes/<yyyy>/Q<n>/  # delivered specs, moved here, key unchanged, by the pull request that ships them
     ├── decisions/            # ADRs, immutable; date-named yyMMdd-*.md by default (numbered NNNN-*.md via profile)
     ├── architecture/
     │   ├── architecture.md   #   condensed arc42 (one section per heading)
@@ -28,15 +30,28 @@ repo-root/
     └── _inbox/               # QUARANTINE: unclassified/legacy content (non-authoritative)
 ```
 
+`todo/` and `changes/` are the recommended spec layout for a new project, pinned in its profile:
+
+```
+- specs_dir: docs/todo
+- spec_active_dirs: none
+- spec_archive_dirs: docs/changes
+- spec_archive: move
+- spec_grouping: year-quarter
+- spec_min_level: file
+```
+
+A second queue adds its root to `spec_active_dirs`. A project with specs already keeps its layout and profile; nothing here moves them.
+
 ## The chain: requirements -> feature -> spec -> plan -> code
 
-Each link is found by convention, never by search. Feature docs (`features/`) describe current behavior with durable acceptance criteria. For a change, `NNN-requirements.md` captures the source verbatim. The plan (`NNN-plan.md`) opens with numbered EARS requirements and their coverage table, points to the aggregates in `model.md`, the decisions in `decisions/`, and the rules in `rules/` it must not break, and carries the checkboxed work steps the agent ticks. Each step produces code plus its test; CI (Layer A) is the gate - a feature is "done" when the plan's work steps are fully ticked and tests are green before merge.
+Each link is found by convention, never by search. Feature docs (`features/`) describe current behavior with durable acceptance criteria. For a change, the requirements capture the source verbatim. The plan opens with numbered EARS requirements and their coverage table, points to the aggregates in `model.md`, the decisions in `decisions/`, and the rules in `rules/` it must not break, and carries the checkboxed work steps the agent ticks. Each step produces code plus its test; CI (Layer A) is the gate - a feature is "done" when the plan's work steps are fully ticked and tests are green before merge.
 
-There is no separate `requirements/` folder: durable product requirements live as acceptance criteria in feature docs; one-off requirements live in specs. A full spec is **not** required for every change - only when a change crosses a module/context boundary or is highly iterative (write your threshold in `specs/README.md`).
+There is no separate `requirements/` folder: durable product requirements live as acceptance criteria in feature docs; one-off requirements live in specs. A folder is **not** required for every change - only past the `spec-discipline` threshold; below it a change gets a single-file record, or none when profile `spec_min_level` is `none`.
 
 ## Grounding
 
-`decisions/` - MADR 4.0; `guides/` - Diataxis; `architecture/` - arc42 prose + C4 diagrams; `specs/` - Spec-Driven Development; requirements use EARS notation; `AGENTS.md` - the cross-tool open standard, kept as a thin router.
+`decisions/` - MADR 4.0; `guides/` - Diataxis; `architecture/` - arc42 prose + C4 diagrams; `todo/` and `changes/` - Spec-Driven Development; requirements use EARS notation; `AGENTS.md` - the cross-tool open standard, kept as a thin router.
 
 ## Adapting to an existing structure
 

@@ -111,13 +111,15 @@ description: Project-specific configuration consumed by the intelligence-dev-pac
 - specs_dir: docs/specs             <!-- primary root for new specs and lookup -->
 - spec_active_dirs: none            <!-- additional active roots for lookup, comma-separated repository-relative paths -->
 - spec_archive_dirs: none           <!-- historical roots for lookup only, same path syntax -->
-- spec_archive_skill: none          <!-- project skill that owns post-merge bookkeeping and archival, or none for the existing project convention -->
-- spec_grouping: flat               <!-- flat | quarterly (docs/specs/<yyyy>-Q<n>/NNN-<slug>/) | yearly (docs/specs/<yyyy>/NNN-<slug>/) -->
+- spec_archive_skill: none          <!-- project skill that owns post-merge bookkeeping and archival, overriding spec_archive; none -->
+- spec_archive: none                <!-- none (spec-close follows the existing project convention) | move (spec-execute moves the finished record to the first spec_archive_dirs root, under its spec_grouping folder, inside the delivering pull request; spec-close only confirms) -->
+- spec_grouping: flat               <!-- flat | quarterly (docs/specs/<yyyy>-Q<n>/NNN-<slug>/) | yearly (docs/specs/<yyyy>/NNN-<slug>/) | year-quarter (<yyyy>/Q<n>/); with spec_archive: move it groups the archive only, and new records stay flat in specs_dir -->
+- spec_min_level: none              <!-- the least record a change gets: none (a change spec-discipline would implement directly gets none, and every spec is a folder) | file (every change gets one: a single <key>.md below spec-discipline's threshold, a folder past it) | folder (every change gets a folder) -->
 - execution_mode: supervised        <!-- supervised (execution ends unstaged; developer runs the git flow) | autonomous (approve queue, milestone commits, outcome-labeled PR) -->
 - approval: implicit                <!-- supervised mode: implicit (a plan with no open question is the approval) | explicit (spec-approve writes an approval line bound to the requirements digest; a replan removes it) -->
 - execute_through: none             <!-- supervised mode: none (execution ends uncommitted) | pr (the go-ahead to spec-execute also covers the commits, the pull request and git-finalize-pr) -->
 - spec_folder: number               <!-- number (next free number) | date-id (<yyMMdd>-<tracker item id>) | date-slug (<yyMMdd>-<slug> as both folder and file key) -->
-- spec_checks: none                 <!-- a project module whose default export, (spec) => string[], adds the stack's own problems to spec.mjs check (spec-validate); spec holds dir, key, requirements and plan; none -->
+- spec_checks: none                 <!-- a project module whose default export, (spec) => string[], adds the stack's own problems to spec.mjs check (spec-validate); spec holds dir, key, shape, path, requirements and plan; none -->
 - features_dir: docs/features      <!-- behavior-baseline feature docs -->
 - rules_dir: docs/rules             <!-- business rules as contracts -->
 - decisions_dir: docs/decisions     <!-- ADRs -->

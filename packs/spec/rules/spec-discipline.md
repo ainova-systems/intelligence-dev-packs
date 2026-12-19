@@ -6,16 +6,18 @@ description: When a task needs a written plan before code, and how a spec lives 
 
 A spec makes AI output reviewable: review becomes output-versus-standard instead of reconstructing intent from a diff. Apply it where it pays:
 
-- **Implement directly**: small, clear, single-module, no contract changes.
+- **Implement directly**: small, clear, single-module, no contract changes - unless profile `spec_min_level` asks every change for a record.
 - **Spec first**: multi-module, contract or API change, new feature, migration risk. Intake is `spec-pull` when a tracker item exists or could be made (it carries provenance and drift keys), `spec-create` for a change no tracker item covers; either way `spec-plan` writes the plan before execution.
 - A boundary-crossing change always gets a written contract - every unwritten boundary is an implied contract someone will break.
 - No spec ceremony bigger than the change, and a plan is never proof of correctness - the gates decide.
 
-## One change, two files, one key
+## One change, one key
 
-Both files carry a stable key. The default folder is `NNN-<slug>/` with `NNN-requirements.md` and `NNN-plan.md`. Profile `spec_folder` selects the next free number, `date-id` (key `<yyMMdd>-<item id>`, date alone without an item), or `date-slug` (the entire `<yyMMdd>-<slug>` folder name is the key). For dated keys, `spec_grouping` uses the key date for the year or quarter, even on a later move.
+A spec is a folder of two files or a single file, under one stable key. The default folder is `NNN-<slug>/` with `NNN-requirements.md` and `NNN-plan.md`. Profile `spec_folder` selects the next free number, `date-id` (key `<yyMMdd>-<item id>`, date alone without an item), or `date-slug` (the entire `<yyMMdd>-<slug>` folder name is the key). For dated keys, `spec_grouping` uses the key date for the year or quarter, even on a later move.
 
-Create under `specs_dir`. Search all active and archived roots first (`spec-validate`). A re-pull updates the same active spec in place. Keep archived, cancelled and superseded records as history. An ambiguous key needs an exact path.
+A single-file record `<key>.md` holds both files' contents in one document: `source_format: verbatim` frontmatter, `## Source as captured`, `## Requirements`, then the plan sections. It exists only under profile `spec_min_level: file`, for a change below the threshold above; past it, or under `folder`, the spec is a folder, and under the default `none` a change below it gets no record. `spec-plan` picks the shape and promotes a file to a folder in place, keeping the key. Every law here holds for both shapes; where one names the requirements file or the plan, a single file is both.
+
+Create under `specs_dir`. Search all active and archived roots first (`spec-validate`). A re-pull updates the same active spec in place. Keep archived, cancelled and superseded records as history. An ambiguous key needs an exact path. With profile `spec_archive: move`, the pull request that delivers a spec also moves it, key unchanged, to the first `spec_archive_dirs` root under its `spec_grouping` folder (the key's date, else the move's), and new specs start flat in `specs_dir`; a project skill named by `spec_archive_skill` overrides it.
 
 New intakes mark the requirements file `source_format: verbatim` and keep the original words under `## Source as captured`. The plan opens with numbered `## Requirements` and their sources. Without the marker, read the numbered requirements from the requirements file and keep the existing shape. All readers use this split, including approval and execution.
 
@@ -23,7 +25,7 @@ A committed plan holds only what stays true after the commit: no uncommitted-fil
 
 ## Status follows artifacts
 
-Status is read from what exists, never written as a second answer to a question the files already answer, and `spec.mjs status` (`spec-validate`) is its one reader: requirements only = `requirements`; an open question standing, or any line under `## Open questions` that is not one = `blocked`; plan present, no open question = `planned`; work steps partially ticked = `in-progress`; all ticked = `completed`. One state cannot be read from artifacts - an abandoned spec looks exactly like one nobody started - so `cancelled` is written, with reason and date, and only by `spec-cancel`. Autonomous mode adds one more written signal, the owner's queue decision (`spec-approve`); see `spec-orchestration`.
+Status is read from what exists, never written as a second answer to a question the files already answer, and `spec.mjs status` (`spec-validate`) is its one reader: requirements only, or a single file without plan sections = `requirements`; an open question standing, or any line under `## Open questions` that is not one = `blocked`; plan present, no open question = `planned`; work steps partially ticked = `in-progress`; all ticked = `completed`. One state cannot be read from artifacts - an abandoned spec looks exactly like one nobody started - so `cancelled` is written, with reason and date, and only by `spec-cancel`. Autonomous mode adds one more written signal, the owner's queue decision (`spec-approve`); see `spec-orchestration`.
 
 With profile `approval: explicit`, a supervised plan also needs the line `spec-approve` writes as the plan's last line, `approved: <name> <yyyy-mm-dd> <digest>`, using `spec.mjs digest <spec>`. It binds the source and derived requirements for verbatim intake and keeps the original `git hash-object` of the requirements file for legacy specs. While that digest matches, the plan reads `approved`; once the requirements move it reads `stale` until `spec-plan` replans, which removes the line.
 

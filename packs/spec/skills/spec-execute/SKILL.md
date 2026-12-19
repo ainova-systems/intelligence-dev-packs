@@ -23,7 +23,7 @@ Check on the spec's branch after Phase B, steps 1-3. Resolve the spec by key or 
 
 ## Phase A - Deep learning (never skip)
 
-1. Read both files, locating the requirements per `spec-discipline`. Compare the plan with the captured source. Read the feature doc it changes.
+1. Read the spec, locating the requirements per `spec-discipline`. Compare the plan with the captured source. Read the feature doc it changes.
 2. Read the project rules and the profile (branch model, verification commands, PR platform, `execution_mode`).
 3. Inventory precedents: for every element in the plan, pin the concrete path its `Precedents:` line names. An element with no line, or a `none` no answered decision covers, is a plan error - halt and name `spec-plan`; never improvise a new pattern.
 4. Reconcile plan vs reality: stubs already wired, helpers that already exist, rules the plan contradicts (rules win - flag and override).
@@ -58,6 +58,7 @@ Apply every needed doc update automatically (via `spec-document` conventions) so
 2. Reconcile the model and glossary when aggregates or terms changed; extract durable business rules into the project's rules area; conventions into intelligence rules; decisions via `spec-decision`.
 3. Add new lessons to the plan's `Constraints:` so the next spec that copies it inherits them.
 4. `spec-audit-docs` over the touched docs.
+5. Profile `spec_archive: move`, no `spec_archive_skill`: once every step is ticked, `spec.mjs archive <spec>` (`spec-validate`) moves the spec in this change.
 
 ## Phase E - Hand-off, by mode
 
@@ -65,7 +66,7 @@ Apply every needed doc update automatically (via `spec-document` conventions) so
 
 **`autonomous`**, or **`supervised`** with `execute_through: pr`, where the developer's go-ahead to this skill is the one yes for the commits, the PR and finalize:
 
-1. Commit Phase D's doc and plan updates via `git-commit-push`, so finalize never meets a dirty plan. Push, then run `git-open-pr` to refresh the same pull request or open one if absent. For a reused pull request confirm the same number, head and base. Leave archival for `spec-close` after merge.
+1. Commit Phase D's doc and plan updates via `git-commit-push`, so finalize never meets a dirty plan. Push, then run `git-open-pr` to refresh the same pull request or open one if absent. For a reused pull request confirm the same number, head and base. Other archival is `spec-close`'s, after merge.
 2. Run `git-finalize-pr` - it drives the rounds until CI is green and every success factor the project declares holds on one head commit (`git-verify-pr`, `git-review-pr`), then hands to `git-complete-pr` for the threads and the one outcome. A stage that fails sends the PR back into a round; it never ends "green but unverified".
 3. Report (`dev-working-with-people`): PR URL, outcome label, the factors present, anything that needs the owner. Never merge. Final close (`spec-close`) runs after the owner accepts and the PR merges, not here.
 
