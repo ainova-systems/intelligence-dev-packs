@@ -24,7 +24,7 @@ Resolve the subject - the argument's task, branch name or PR number, otherwise t
 
 ## Phase boundaries - the only pauses
 
-The run pauses only before Phase A for uncommitted work it did not produce; after Phase A or B for a question the phase left the owner; at the owner's **Accept** of the pull request, between C and D, on which `git-merge-pr` runs; and at the owner's **Release** authorization, in D, on which `git-create-release` runs.
+The run pauses only before Phase A for uncommitted work it did not produce; after Phase A or B for a blocking question (`dev-working-with-people`); at the owner's **Accept** of the pull request, between C and D, on which `git-merge-pr` runs; and at the owner's **Release** authorization, in D, on which `git-create-release` runs.
 
 Profile `flow_approvals` decides *when* the two gates are asked - `per-gate` (default) at the boundary each governs, `upfront` both at the end of Phase A - never *whether*; what an `upfront` grant authorizes, and what not, is `references/upfront-approvals.md`. A run with nobody to ask ends at the gate it reached and reports what it needs; a declined release gate ends it after the merge with the reason recorded.
 

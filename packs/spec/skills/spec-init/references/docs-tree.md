@@ -48,7 +48,7 @@ A second queue adds its root to `spec_active_dirs`. A project with specs already
 
 Each link is found by convention, never by search. Feature docs (`features/`) describe current behavior with durable acceptance criteria. For a change, the requirements capture the source verbatim. The plan opens with numbered EARS requirements and their coverage table, points to the aggregates in `model.md`, the decisions in `decisions/`, and the rules in `rules/` it must not break, and carries the checkboxed work steps the agent ticks. Each step produces code plus its test; CI (Layer A) is the gate - a feature is "done" when the plan's work steps are fully ticked and tests are green before merge.
 
-There is no separate `requirements/` folder: durable product requirements live as acceptance criteria in feature docs; one-off requirements live in specs. A folder is **not** required for every change - only past the `spec-discipline` threshold; below it a change gets a single-file record, or none when profile `spec_min_level` is `none`.
+There is no separate `requirements/` folder: durable product requirements live as acceptance criteria in feature docs; one-off requirements live in specs. A folder is **not** required for every change - only past the `spec-discipline` threshold; below it a change gets a single-file record, or, when profile `spec_min_level` is `none`, a plan in its pull request body.
 
 ## Grounding
 

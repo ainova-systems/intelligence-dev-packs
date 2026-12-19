@@ -21,6 +21,11 @@
 //   spec.mjs replace-section <spec> <heading> --from <file>
 //                                      replaces the body of the plan's one "## <heading>" with the file
 //   spec.mjs promote <spec>            turns a single-file record <name>.md into the folder <name>/
+//   spec.mjs body-plan --body <file> --from <plan file>
+//                                      puts the plan in a pull request body file under "## Plan", its
+//                                      sections one level down, replacing that section when it stands
+//   spec.mjs status|check|open-questions --body <file>, and move-question|replace-section --body <file> ...
+//                                      the same commands on the plan under a body file's "## Plan"
 //   spec.mjs archive <spec>            moves a finished record to the first spec_archive_dirs root, under
 //                                      its spec_grouping folder, and prints the new path
 //
@@ -276,7 +281,8 @@ export function checkPlan(spec, { exists, skillExists, agentWrites, remotes = ['
   const { plan } = spec;
   const problems = [];
   const single = spec.shape === 'file';
-  if (spec.requirements == null) problems.push(`no ${spec.key}-requirements.md beside the plan`);
+  const body = spec.shape === 'body';
+  if (spec.requirements == null && !body) problems.push(`no ${spec.key}-requirements.md beside the plan`);
   if (!single && spec.dir && basename(spec.dir) !== spec.key && !basename(spec.dir).startsWith(`${spec.key}-`)) problems.push(`the folder ${spec.dir} does not start with its files' key ${spec.key}`);
   problems.push(...sectionProblems(plan));
 
@@ -345,10 +351,11 @@ export function checkPlan(spec, { exists, skillExists, agentWrites, remotes = ['
     }
     for (const ref of moved) if (!itemRef.test(ref)) problems.push(`requirement ${requirement}: "moved to ${ref}" is not a tracker item reference in the profile's tracker_item_ref form`);
   }
-  if (frontmatter(spec.requirements).source_format === 'verbatim') {
+  // A plan in a pull request body is sourced from that body, so its requirements carry sources too.
+  if (body || frontmatter(spec.requirements).source_format === 'verbatim') {
     // Older captures also used the source heading. Only an explicit marker changes the contract.
     const source = single ? spec.source?.split(/\r?\n/) : section(spec.requirements, 'Source as captured');
-    if (!source?.some((l) => l.trim())) problems.push(`no text under "## Source as captured" in the ${single ? 'record' : 'requirements file'}`);
+    if (!body && !source?.some((l) => l.trim())) problems.push(`no text under "## Source as captured" in the ${single ? 'record' : 'requirements file'}`);
     const headings = doc.headings.filter((h) => h.name === 'Requirements');
     if (headings.length !== 1 || doc.headings[0]?.name !== 'Requirements') problems.push('a verbatim intake needs one "## Requirements" section first in the plan');
     const { questions: requirements, malformed: stray } = questionList(section(plan, 'Requirements'));
@@ -724,6 +731,49 @@ export function joinRecord(plan, text) {
   return [...head, ...(body.length ? ['', ...body] : []), ...(footer.length ? ['', ...footer] : [])].join(eol) + eol;
 }
 
+// A plan kept in a pull request body (spec-discipline: no record below the threshold): the body's
+// one "## Plan" section, every heading in it read back one level up. Null without one.
+export function bodyPlan(body) {
+  const doc = layout(body);
+  const found = doc.headings.filter((h) => h.name === 'Plan');
+  if (found.length > 1) throw new Error(`"## Plan" stands ${found.length} times in the body; keep one`);
+  if (!found.length) return null;
+  const start = found[0].at + 1;
+  const end = doc.headings.find((h) => h.at > found[0].at)?.at ?? doc.lines.length;
+  const lines = doc.lines.slice(start, end).map((l, i) => (!doc.fence[start + i] && /^#{3,6} /.test(l) ? l.slice(1) : l));
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines.at(-1).trim()) lines.pop();
+  return lines.join(doc.eol) + doc.eol;
+}
+
+// The body with `plan` under "## Plan": its frontmatter, title and approval line dropped and its
+// sections one level down. A standing "## Plan" is replaced where it stands, every other line of
+// the body kept as it was; without one, the section is added at the end.
+export function withBodyPlan(body, plan) {
+  const doc = layout(body);
+  const source = layout(plan);
+  const lines = source.lines
+    .map((l, i) => ({ l, i }))
+    .filter(({ l, i }) => i > source.fmEnd && i !== source.footer && (source.fence[i] || !/^# \S/.test(l)))
+    .map(({ l, i }) => (!source.fence[i] && /^#{2,5} /.test(l) ? `#${l}` : l));
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines.at(-1).trim()) lines.pop();
+  const block = ['## Plan', '', ...lines];
+  const found = doc.headings.filter((h) => h.name === 'Plan');
+  if (found.length > 1) throw new Error(`"## Plan" stands ${found.length} times in the body; keep one`);
+  const out = [...doc.lines];
+  if (found.length) {
+    const at = found[0].at;
+    const end = doc.headings.find((h) => h.at > at)?.at ?? doc.lines.length;
+    out.splice(at, end - at, ...block, ...(end < doc.lines.length ? [''] : []));
+  } else {
+    while (out.length && !out.at(-1).trim()) out.pop();
+    out.push(...(out.length ? [''] : []), ...block);
+  }
+  while (out.length && !out.at(-1).trim()) out.pop();
+  return out.join(doc.eol) + doc.eol;
+}
+
 // A single file split into a folder's two files: the requirements file keeps the frontmatter but
 // `queue` and `status`, the title and the source; the plan gets those two keys, the title, the plan
 // sections and the approval line. Before planning there is no plan.
@@ -769,7 +819,7 @@ function options(args) {
       out[args[i].slice(2)] = true;
       continue;
     }
-    const flag = args[i].match(/^--(from|base|feature)$/)?.[1];
+    const flag = args[i].match(/^--(from|base|feature|body)$/)?.[1];
     if (flag) {
       if (!args[i + 1]?.trim() || args[i + 1].startsWith('--')) throw new Error(`--${flag} needs a value`);
       out[flag] = args[(i += 1)];
@@ -779,7 +829,7 @@ function options(args) {
   return out;
 }
 
-const USAGE = 'usage: spec.mjs list [--active] [--feature <name>] [--ready] | resolve|digest|status|check|open-questions <spec> | delivered [--base <ref>] | move-question <spec> <n> --from <file> | replace-section <spec> <heading> --from <file> | promote <spec> | archive <spec>';
+const USAGE = 'usage: spec.mjs list [--active] [--feature <name>] [--ready] | resolve|digest|status|check|open-questions <spec> | delivered [--base <ref>] | move-question <spec> <n> --from <file> | replace-section <spec> <heading> --from <file> | promote <spec> | archive <spec> | body-plan --body <file> --from <plan file> | status|check|open-questions --body <file> | move-question --body <file> <n> --from <file> | replace-section --body <file> <heading> --from <file>';
 
 export async function main(argv, root = process.cwd()) {
   const [command, ...rest] = argv;
@@ -824,19 +874,37 @@ export async function main(argv, root = process.cwd()) {
     for (const key of [...keys].sort()) console.log(key);
     return 0;
   }
+  let bodySpec = null;
+  if (opts.body) {
+    const allowed = ['body-plan', 'status', 'check', 'open-questions', 'move-question', 'replace-section'];
+    if (!allowed.includes(command)) throw new Error(USAGE);
+    const path = resolve(root, opts.body);
+    const text = readFileSync(path, 'utf8');
+    if (command === 'body-plan') {
+      if (opts.positional.length || !opts.from) throw new Error(USAGE);
+      const plan = readFileSync(resolve(root, opts.from), 'utf8');
+      if (!layout(plan).headings.some((h) => PLAN_SECTIONS.includes(h.name) || h.name === 'Requirements')) throw new Error(`${opts.from} holds no plan section; an empty plan never replaces one`);
+      writeFileSync(path, withBodyPlan(text, plan));
+      console.log(`"## Plan" written in ${opts.body}`);
+      return 0;
+    }
+    opts.positional.unshift(null);
+    bodySpec = { shape: 'body', path: opts.body, planPath: opts.body, dir: null, key: 'body', requirements: null, plan: bodyPlan(text), write: (plan) => writeFileSync(path, withBodyPlan(text, plan)) };
+  }
   const [arg, ...more] = opts.positional;
-  if (!arg || !['resolve', 'digest', 'status', 'check', 'open-questions', 'move-question', 'replace-section', 'promote', 'archive'].includes(command)) throw new Error(USAGE);
-  const spec = resolveSpec(root, arg, specs, profile.spec_folder);
+  if ((!arg && !opts.body) || !['resolve', 'digest', 'status', 'check', 'open-questions', 'move-question', 'replace-section', 'promote', 'archive'].includes(command)) throw new Error(USAGE);
+  const spec = opts.body ? bodySpec : resolveSpec(root, arg, specs, profile.spec_folder);
   if (command === 'resolve' || command === 'digest') {
     console.log(command === 'resolve' ? spec.path : approvalDigest(root, spec));
     return 0;
   }
-  const status = () => specStatus(spec, { approval: profile.approval, mode: profile.execution_mode, digest: () => approvalDigest(root, spec) });
+  // A plan in a pull request body carries no approval line and no written status: its ticks decide.
+  const status = () => (opts.body ? specStatus(spec) : specStatus(spec, { approval: profile.approval, mode: profile.execution_mode, digest: () => approvalDigest(root, spec) }));
   if (command === 'status') {
     console.log(status());
     return 0;
   }
-  const guard = ['move-question', 'replace-section', 'promote', 'archive'].includes(command) ? archiveGuard(root, specs, archiveBase(root, profile, specs)) : null;
+  const guard = !opts.body && ['move-question', 'replace-section', 'promote', 'archive'].includes(command) ? archiveGuard(root, specs, archiveBase(root, profile, specs)) : null;
   if (guard && (guard.archived(join(root, spec.path)) || guard.archived(join(root, spec.planPath)))) throw new Error(`archived spec ${spec.path} is read-only`);
   if (command === 'promote') {
     if (spec.shape !== 'file') throw new Error(`${spec.path} is already a folder`);
@@ -878,7 +946,8 @@ export async function main(argv, root = process.cwd()) {
     const number = Number(more[0]);
     if (command === 'move-question' && !(Number.isInteger(number) && number > 0)) throw new Error(`${more[0]} is not a question number`);
     const plan = command === 'move-question' ? moveQuestion(spec.plan, number, input) : replaceSection(spec.plan, more.join(' '), input);
-    writeFileSync(join(root, spec.planPath), spec.shape === 'file' ? joinRecord(plan, spec.requirements) : plan);
+    if (spec.write) spec.write(plan);
+    else writeFileSync(join(root, spec.planPath), spec.shape === 'file' ? joinRecord(plan, spec.requirements) : plan);
     console.log(command === 'move-question' ? `question ${number} moved under "## Answered questions" in ${spec.planPath}` : `"## ${more.join(' ').replace(/^#+\s*/, '')}" replaced in ${spec.planPath}`);
     return 0;
   }
@@ -900,7 +969,7 @@ export async function main(argv, root = process.cwd()) {
       remotes,
       itemRef: itemRefPattern(profile.tracker_item_ref),
     }),
-    ...lostLines(((text) => (spec.shape === 'file' && text != null ? recordParts(text).plan : text))(atRevision(root, 'HEAD', spec.planPath)), spec.plan),
+    ...(opts.body ? [] : lostLines(((text) => (spec.shape === 'file' && text != null ? recordParts(text).plan : text))(atRevision(root, 'HEAD', spec.planPath)), spec.plan)),
   ];
   if (profile.spec_checks && profile.spec_checks !== 'none') {
     const checks = (await import(pathToFileURL(resolve(root, profile.spec_checks)).href)).default;

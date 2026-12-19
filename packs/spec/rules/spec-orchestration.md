@@ -14,7 +14,7 @@ How a planned spec is executed. Spec content, files, status, and questions belon
 - **Cross-cutting gate before every commit**: grep removed/renamed symbols across the whole tree; only the orchestrator sees across subagent scopes.
 - **A step is ticked only when a re-run of its gate comes back dry.**
 - **PR labels (autonomous).** A run ends at a labeled PR: exactly one outcome (`ai:completed` | `ai:manual` | `ai:failed`) plus the success factors it earned, each fresh at the head commit - meanings and writers in `git-workflow`. Autonomous runs never merge.
-- **Conflict gate.** Never start work whose file scope overlaps an open PR; one task = one branch = one PR.
+- **Conflict gate.** Never start work whose file scope overlaps an open PR; one task = one branch = one PR (`git-workflow`).
 
 ## Where a finding goes
 

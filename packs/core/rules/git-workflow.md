@@ -8,6 +8,7 @@ Branch model comes from `dev-project-profile.md` - `default_branch`, `integratio
 
 - Work on short-lived branches `<prefix>/<slug>` (`branch_prefixes`, defaults `feature/`, `bugfix/`, `hotfix/`), branched from `integration_branch` when one is set, otherwise from `default_branch`.
 - PRs target the integration branch when one exists, otherwise the default branch.
+- One task is one branch and one pull request. An agent never proposes or splits a task into a series of pull requests unless the owner asks; a review may note a pull request's size, never demand a split.
 - Update long-running branches per profile `update_strategy` (default: merge from target). Delete branches after merge.
 
 Forbidden: committing directly to a protected branch (`protected_branches`; the default and integration branches always are) - branch first; merging before CI is green (`git-finalize-pr` > CI green), which is necessary and never sufficient; rewriting history on shared branches.

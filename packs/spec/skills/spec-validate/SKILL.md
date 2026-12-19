@@ -18,6 +18,7 @@ Run `node <spec pack>/skills/spec-validate/scripts/spec.mjs <command>` from the 
 - `resolve <key>` prints one repository-relative path or refuses ambiguity. Pass a folder or file path to disambiguate. Lookup spans profile `specs_dir`, `spec_active_dirs` and `spec_archive_dirs`, including flat, yearly, quarterly and year-quarter layouts, and finds folders and single-file records alike.
 - `list` prints those specs. `--active` excludes archives, except a spec the current branch moved there. `--feature <slug>` matches plan frontmatter `feature`, falling back to the requirements file. `--ready` matches plan `queue: ready`. Filters combine. Queue selection always checks `status` separately.
 - `status <spec>` reads the execution state per `spec-discipline`. `digest <spec>` supplies the approval footer. `check <spec>` checks structure, attribution fields, coverage, executors, paths, question dependencies, lost history and profile `spec_checks`.
+- `--body <file>` in place of `<spec>` runs `status`, `check`, `open-questions`, `move-question` and `replace-section` on a plan kept under a pull request body's `## Plan`; `body-plan` writes it there.
 - `promote <spec>` turns a single file `<name>.md` into the folder `<name>/` (`spec-plan`); `archive <spec>` moves a finished spec to the archive (`spec-execute` Phase D).
 
 ## Steps

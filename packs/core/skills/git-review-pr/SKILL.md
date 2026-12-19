@@ -66,5 +66,5 @@ One pass by default. A forked run on the read-only agent cannot start subagents,
 
 - Read-only: never edits, stages, commits or pushes.
 - Only Critical blocks the factor. Promoting warnings to blockers makes the factor unearnable and the ladder meaningless.
-- A diff mixing unrelated changes - the first finding is "split it".
+- A diff mixing changes unrelated to its task - the first finding names them for removal; the task itself stays one pull request, and its size is noted, never a reason to split it (`git-workflow`).
 - Judge the location you were given and never make your own. Never move it or the refs it resolves against - no switch, commit, fetch or pull. If it is not at the head under judgement, or it moves mid-run, write no factor and report that instead - a verdict drawn from a workspace nobody could pin must not end up looking green (`git-finalize-pr` > Isolation).
