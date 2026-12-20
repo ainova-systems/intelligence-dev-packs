@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
 Agents running under Herdr Core can be coordinated across projects and machines through a new opt-in pack.
 
 ### Added
