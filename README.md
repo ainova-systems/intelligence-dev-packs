@@ -44,6 +44,8 @@ packages:
     version: "^0.18.0"          # what package add records: ^ and the newest tag
   "@ainova-systems/spec":       # spec-driven projects only
     version: "^0.18.0"
+  "@ainova-systems/herdr":      # agents under Herdr Core (hc) only; first released in 0.24.0
+    version: "^0.24.0"
 ```
 
 - **The manifest records intent, the lock records the resolution.** A package entry carries only the requested `version:` range (or a deliberate `ref:` pin); the resolved repository URL, subpath, tag and commit SHA live in the committed `intelligence.lock`. After a fresh clone, `intelligence sync` restores exactly that commit without consulting a registry.

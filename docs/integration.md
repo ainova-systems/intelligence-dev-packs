@@ -59,6 +59,8 @@ packages:
     version: "^0.18.0"          # what package add records: ^ and the newest tag
   "@ainova-systems/spec":
     version: "^0.18.0"
+  "@ainova-systems/herdr":      # first released in 0.24.0
+    version: "^0.24.0"
 ```
 
 ### How resolution works
