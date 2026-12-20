@@ -14,7 +14,7 @@ npm install -g @ainova-systems/intelligence
 cd your-project
 intelligence init --targets claude              # claude, cursor, copilot, codex, pi, opencode, antigravity
 intelligence registry add https://github.com/ainova-systems/intelligence-dev-packs.git
-intelligence package add @ainova-systems/core   # add @ainova-systems/spec for spec-driven projects
+intelligence package add @ainova-systems/core   # add @ainova-systems/spec for spec-driven projects, @ainova-systems/herdr for agents under Herdr Core
 ```
 
 `init` writes `intelligence.yaml` and `intelligence.lock` - both committed - and renders each enabled tool's native files. `registry add` is what makes this repository's package names resolvable: names resolve only through registries the project has explicitly trusted, so nothing installs from a guessed URL. `package add` records the name and pins the resolved tag and commit in the lock.
@@ -27,6 +27,7 @@ Then run **`dev-init`** so the agent pins the project profile, creates the `ai:*
 |---|---|---|
 | **core** (`dev-`, `git-`)<br>`@ainova-systems/core` | Always - it is universal | 7 always-on rules (skill-first, context engineering, verification gates, rollback safety, commit conventions, git workflow, working with people), 3 agents (code reviewer, QA verifier, test engineer), 17 skills: init, deliver a task end to end, deliver the next queue item, return to the integration branch, tests, diff review, handoff, commit+push, open PR, drive the PR rounds, verify the PR's own steps, review the PR diff, complete the PR, resolve conflicts, merge, release, secret scan; references on writes into systems people own and on the pull request label mechanics |
 | **spec** (`spec-`)<br>`@ainova-systems/spec` | Opt-in, depends on core | The spec-driven lifecycle: 2 rules (spec discipline, multi-agent orchestration), 2 agents (architect, docs writer), 15 skills from tracker intake through plan, adversarial validation, execution, and docs upkeep |
+| **herdr** (`dev-`)<br>`@ainova-systems/herdr` | Opt-in, depends on core; the project's agents run under Herdr Core (`hc`) | 1 skill, `dev-coordinate-agents`: routes a change to the agent that owns it, starts or continues that agent locally or on another machine, and tracks it to a verified result |
 
 Artifact-by-artifact catalog: [`packs/README.md`](packs/README.md).
 
@@ -106,7 +107,7 @@ A plan with no open question authorizes supervised work by default. `spec-execut
 
 ## Compatibility
 
-- **Intelligence CLI**: the packages install with the current CLI (`npm install -g @ainova-systems/intelligence`). `registry add` requires a registry repository to publish an `index.yaml` at its root; this repository does, mapping `@ainova-systems/core` and `@ainova-systems/spec` to their subpaths.
+- **Intelligence CLI**: the packages install with the current CLI (`npm install -g @ainova-systems/intelligence`). `registry add` requires a registry repository to publish an `index.yaml` at its root; this repository does, mapping `@ainova-systems/core`, `@ainova-systems/spec` and `@ainova-systems/herdr` to their subpaths.
 - **Migrating from intelligence-sync**: that engine is archived at v0.10.4 and replaced by the CLI. Convert an existing project with `intelligence init --preview`, review, then `intelligence init --apply` - it preserves project-owned sources and replaces the vendored engine.
 - **Tools**: Claude Code, Cursor, GitHub Copilot, Codex, Pi, OpenCode, Antigravity, and AGENTS.md readers. The packs also work with no engine at all, consumed directly by any tool that reads `SKILL.md` folders.
 - **Naming**: every artifact carries a domain prefix (`dev-`/`git-`/`spec-`), so package content never collides with project artifacts or the reserved `intelligence-` meta-skills.

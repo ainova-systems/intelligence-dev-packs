@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Agents running under Herdr Core can be coordinated across projects and machines through a new opt-in pack.
+
+### Added
+
+- Opt-in pack `@ainova-systems/herdr`, for projects whose agents run under Herdr Core (`hc`), with the skill `dev-coordinate-agents`: it routes a change to the agent that owns it, keeps one writer per change, confirms each task was received, and tracks it to a verified result. It stops when `hc` is absent, takes every command from the installed `hc --skill` and `herdr-app --skill`, and saves its checkpoint where profile `handoff_dir` points.
+
 ## [0.23.0] - 2026-12-19
 
 Small changes plan in the pull request body, and agents drive work to one accept-ready pull request without stopping for approvals.

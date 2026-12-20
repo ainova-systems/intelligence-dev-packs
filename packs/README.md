@@ -11,6 +11,7 @@ A pack may hold more than one domain, and a domain stays stable even if packs ar
 |---|---|---|---|
 | **core** | `dev-`, `git-` | Universal - engineering discipline, session hygiene, git/PR/release. Install everywhere. | - |
 | **spec** | `spec-` | Opt-in - spec-driven development (plan, execute, docs). | core |
+| **herdr** | `dev-` | Opt-in - coordinating agents that run under Herdr Core (`hc`). | core |
 
 ## Catalog
 
@@ -79,11 +80,17 @@ The pack also ships two templates besides the profile schema. `dev-init` merges 
 | `spec-decision` | skill | ADR behind a three-condition gate, date-named by default; binding on merge, or accepted in place later where profile `decision_lifecycle` allows a proposed record |
 | `spec-audit-docs` | skill | Docs claims audited against code: drift vs violation |
 
+### herdr - `dev-` domain (depends on core)
+
+| Artifact | Kind | Role |
+|---|---|---|
+| `dev-coordinate-agents` | skill | Routes a change to the agent that owns it and coordinates local or remote `hc` sessions: one writer per change, confirmed receipt, tracking to a verified result; stops when `hc` is absent |
+
 ## Selecting a pack
 
-- **Registry package** (default): `intelligence registry add https://github.com/ainova-systems/intelligence-dev-packs.git`, then `intelligence package add @ainova-systems/core` (add `@ainova-systems/spec` for spec-driven projects). See the root [README](../README.md#how-it-lands-in-your-repository).
-- **Explicit source** (no registry): `intelligence package add github:ainova-systems/intelligence-dev-packs#packs/core --name @ainova-systems/core` - the `--name` is required here, since both packs share one repository.
-- **Global install**: `bash scripts/claude-install-global.sh` installs every pack; `… core` installs only core.
+- **Registry package** (default): `intelligence registry add https://github.com/ainova-systems/intelligence-dev-packs.git`, then `intelligence package add @ainova-systems/core` (add `@ainova-systems/spec` for spec-driven projects, `@ainova-systems/herdr` for agents under Herdr Core). See the root [README](../README.md#how-it-lands-in-your-repository).
+- **Explicit source** (no registry): `intelligence package add github:ainova-systems/intelligence-dev-packs#packs/core --name @ainova-systems/core` - the `--name` is required here, since the packs share one repository.
+- **Global install**: `bash scripts/claude-install-global.sh` installs every pack, the opt-in ones included; `… core` installs only core.
 
 ## Adding a pack or a domain
 

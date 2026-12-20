@@ -14,14 +14,16 @@ packs/
 │   ├── skills/      #   dev-* + git-*, each with the scripts/, references/ or assets/ it needs
 │   ├── references/  #   dev-external-writes, git-pr-labels: detail rules and skills need only sometimes
 │   └── templates/   #   the profile schema, the QA-checks schema, the Claude Code settings
-└── spec/            # @ainova-systems/spec - opt-in, depends on core
-    ├── rules/       #   spec-*
-    ├── agents/      #   spec-* personas
-    ├── skills/      #   spec-* (spec-validate carries scripts/spec.mjs)
-    └── templates/   #   spec-retired-conventions.md
+├── spec/            # @ainova-systems/spec - opt-in, depends on core
+│   ├── rules/       #   spec-*
+│   ├── agents/      #   spec-* personas
+│   ├── skills/      #   spec-* (spec-validate carries scripts/spec.mjs)
+│   └── templates/   #   spec-retired-conventions.md
+└── herdr/           # @ainova-systems/herdr - opt-in, depends on core
+    └── skills/      #   dev-coordinate-agents
 ```
 
-A package's top-level `rules/`, `agents/` and `skills/` directories are what the engine wires into the matching manifest sources; `templates/` and `references/` ride along in the store for an agent to read. Every artifact by name: [`packs/README.md`](../packs/README.md). Always take `core`; add `spec` only for spec-driven projects.
+A package's top-level `rules/`, `agents/` and `skills/` directories are what the engine wires into the matching manifest sources; `templates/` and `references/` ride along in the store for an agent to read. Every artifact by name: [`packs/README.md`](../packs/README.md). Always take `core`; add `spec` only for spec-driven projects, and `herdr` only where agents run under Herdr Core (`hc`).
 
 ## Choosing a mode
 
@@ -36,13 +38,14 @@ Modes A and B need the [Intelligence CLI](https://github.com/ainova-systems/inte
 
 ## Mode A - registry package (recommended)
 
-Trust the registry once, then install either package by name:
+Trust the registry once, then install the packages by name:
 
 ```bash
 intelligence init --targets claude              # claude, cursor, copilot, codex, pi, opencode, antigravity
 intelligence registry add https://github.com/ainova-systems/intelligence-dev-packs.git
 intelligence package add @ainova-systems/core
 intelligence package add @ainova-systems/spec   # spec-driven projects only
+intelligence package add @ainova-systems/herdr  # agents under Herdr Core (hc) only
 ```
 
 The result in `intelligence.yaml`:
@@ -60,7 +63,7 @@ packages:
 
 ### How resolution works
 
-- **A registry is the only resolver for a name.** There is no built-in catalog and no name-to-repository guessing, so a name nobody explicitly trusted can never turn into an install from a guessed URL. `registry add` verifies the repository publishes an `index.yaml` at its root - this repository's maps both package names to their `packs/<name>` subpath.
+- **A registry is the only resolver for a name.** There is no built-in catalog and no name-to-repository guessing, so a name nobody explicitly trusted can never turn into an install from a guessed URL. `registry add` verifies the repository publishes an `index.yaml` at its root - this repository's maps the package names to their `packs/<name>` subpath.
 - **Registries are an ordered trust list**; the first one declaring a name wins.
 - **Versions are stable git tags** (`x.y.z`, optionally `v`-prefixed). A range (`^0.18.0`, `~0.18.0`, an exact version, or `latest`) selects the highest matching stable tag; prerelease tags are invisible to ranges, and GitHub Releases are not consulted.
 - **Intent and resolution live in different files.** The manifest holds only the requested range or `ref:`; `intelligence.lock` holds the resolved URL, subpath, tag and commit SHA. Restoration after a fresh clone reads the lock alone - it never re-resolves or silently picks a newer tag.
@@ -85,11 +88,12 @@ intelligence package add github:org/repo[#path]
 intelligence package add git+<url>[@ref][#path]
 ```
 
-For **this** repository there is a catch worth knowing: `github:org/repo` derives the package name from the repository, and a project may hold only one version of a name - so installing both packs this way would collide on `@ainova-systems/intelligence-dev-packs`. Name each one explicitly:
+For **this** repository there is a catch worth knowing: `github:org/repo` derives the package name from the repository, and a project may hold only one version of a name - so installing several packs this way would collide on `@ainova-systems/intelligence-dev-packs`. Name each one explicitly:
 
 ```bash
 intelligence package add github:ainova-systems/intelligence-dev-packs#packs/core --name @ainova-systems/core
 intelligence package add github:ainova-systems/intelligence-dev-packs#packs/spec --name @ainova-systems/spec
+intelligence package add github:ainova-systems/intelligence-dev-packs#packs/herdr --name @ainova-systems/herdr
 ```
 
 Use `git+<url>@<ref>` to pin a branch or commit instead of a version range. That is the mode's real purpose: a registry package must be versioned, while an explicit source may deliberately track a ref.
@@ -98,7 +102,7 @@ Use `git+<url>@<ref>` to pin a branch or commit instead of a version range. That
 
 ```bash
 git clone https://github.com/ainova-systems/intelligence-dev-packs
-bash intelligence-dev-packs/scripts/claude-install-global.sh          # every pack
+bash intelligence-dev-packs/scripts/claude-install-global.sh          # every pack, opt-in ones included
 bash intelligence-dev-packs/scripts/claude-install-global.sh core     # core only
 ```
 
@@ -118,7 +122,7 @@ cp -r intelligence-dev-packs/packs/core/agents/*     my-project/intelligence/age
 cp -r intelligence-dev-packs/packs/core/skills/*     my-project/intelligence/skills/
 cp -r intelligence-dev-packs/packs/core/templates    my-project/intelligence/templates
 cp -r intelligence-dev-packs/packs/core/references   my-project/intelligence/references
-# add packs/spec/* the same way for spec-driven projects
+# add packs/spec/* the same way for spec-driven projects, packs/herdr/skills/* for agents under Herdr Core
 ```
 
 The copy is yours: adapt the text, drop what does not apply. The cost is that updates become a manual diff. Keep the domain prefixes for a clean upgrade path back to Mode A/B later.
@@ -162,6 +166,7 @@ The packs name no model. Each agent declares a `tier:`, and an `effort:` where t
 ## Uninstall
 
 ```bash
+intelligence package remove @ainova-systems/herdr
 intelligence package remove @ainova-systems/spec
 intelligence package remove @ainova-systems/core
 intelligence registry remove https://github.com/ainova-systems/intelligence-dev-packs.git
