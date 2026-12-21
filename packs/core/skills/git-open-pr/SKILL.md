@@ -1,7 +1,7 @@
 ---
 name: git-open-pr
 description: "Opens a pull request for the current branch against its target, filling the repo's template, or rebuilds the body of the one already open. Driving it to green afterwards is git-finalize-pr."
-argument-hint: "[--draft] [title override]"
+argument-hint: "[--draft] [--template <path>] [title override]"
 ---
 
 # Open a PR
@@ -16,6 +16,8 @@ Turn a pushed feature branch into a reviewable PR. Idempotent: when a PR already
 4. Resolve the target from profile `pr_target` (default `auto` - the integration branch when one exists, else the default branch).
 5. Title: an explicit argument wins; else the latest commit subject (`git log -1 --pretty=%s`). Honor profile `artifact_language` for title and body when set (e.g. write them in English even when the working language differs).
 6. Body: profile `pr_template` decides which template applies - `auto` (default) fills the repo's own (`.github/PULL_REQUEST_TEMPLATE.md` or `.github/pull_request_template.md`) when one exists, `none` skips it even when present, which is the setting for a repo whose template is written for a human filling a web form. Either way, with no template in play use the pack default `assets/pr-template.md`. Fill the chosen template's sections honestly - real content per section, "None" where one genuinely does not apply; never leave its hint comments. Write for the audience `git-commit-conventions` states - a reviewer who was not in the implementing session - and in the register it sets: each section answers its own question and stops. When the pack default is in play, fill every section per its comments; each comment sets that section's ceiling, and a small change stays well under it. When profile `pr_risk_size: on`, prepend the deterministic Risk/Size line (below).
+
+   A caller's `--template <path>` wins over both: a flow whose pull requests are not code changes - a document-only pull request that declares no verification steps, say - passes its own template, and passes it again on a rebuild.
 
    A sources section lists every record the task, the plan or the commit subjects name (profile `reference_ids`, `tracker_item_ref`) and every record the diff closes where profile `defect_log` points.
 
@@ -39,7 +41,7 @@ State one value each, e.g. `Risk: low | Size: small`.
 ## Verify
 
 - What it published holds nothing `git-commit-conventions` forbids in a published artifact.
-- Exactly one open PR for the branch; it targets the resolved base; the body has real content (no template hint comments left); every step in the verification section states the state it starts from and an expected result the change itself cannot falsify. When the pack default was used, Why carries its three labelled lines, Impact says what a person using the project notices, each section stays within the ceiling its comment sets, and none restates Changes. Every `digest_exclude` block the live body held before a rebuild is in the new body, byte for byte.
+- Exactly one open PR for the branch; it targets the resolved base; the body has real content (no template hint comments left); every step in the verification section states the state it starts from and an expected result the change itself cannot falsify. A caller's `--template` was the one filled. When the pack default was used, Why carries its three labelled lines, Impact says what a person using the project notices, each section stays within the ceiling its comment sets, and none restates Changes. Every `digest_exclude` block the live body held before a rebuild is in the new body, byte for byte.
 
 ## Scope / hand-off
 
