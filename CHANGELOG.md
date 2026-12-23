@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `git-open-pr --template <path>`: a caller whose pull requests are not code changes passes its own body template, which wins over profile `pr_template` and the repository's own.
+
 ## [0.24.0] - 2026-12-20
 
 Agents running under Herdr Core can be coordinated across projects and machines through a new opt-in pack.

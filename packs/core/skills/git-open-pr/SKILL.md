@@ -1,7 +1,7 @@
 ---
 name: git-open-pr
 description: "Opens a pull request for the current branch against its target, filling the repo's template, or rebuilds the body of the one already open. Driving it to green afterwards is git-finalize-pr."
-argument-hint: "[--draft] [title override]"
+argument-hint: "[--draft] [--template <path>] [title override]"
 ---
 
 # Open a PR
@@ -17,9 +17,11 @@ Turn a pushed feature branch into a reviewable PR. Idempotent: when a PR already
 5. Title: an explicit argument wins; else the latest commit subject (`git log -1 --pretty=%s`). Honor profile `artifact_language` for title and body when set (e.g. write them in English even when the working language differs).
 6. Body: profile `pr_template` decides which template applies - `auto` (default) fills the repo's own (`.github/PULL_REQUEST_TEMPLATE.md` or `.github/pull_request_template.md`) when one exists, `none` skips it even when present, which is the setting for a repo whose template is written for a human filling a web form. Either way, with no template in play use the pack default `assets/pr-template.md`. Fill the chosen template's sections honestly - real content per section, "None" where one genuinely does not apply; never leave its hint comments. Write for the audience `git-commit-conventions` states - a reviewer who was not in the implementing session - and in the register it sets: each section answers its own question and stops. When the pack default is in play, fill every section per its comments; each comment sets that section's ceiling, and a small change stays well under it. When profile `pr_risk_size: on`, prepend the deterministic Risk/Size line (below).
 
+   A caller's `--template <path>` wins over both: a flow whose pull requests are not code changes - a document-only pull request that declares no verification steps, say - passes its own template, and passes it again on a rebuild. A path that does not resolve to a readable file stops the run and names it, never falling back to another template.
+
    A sources section lists every record the task, the plan or the commit subjects name (profile `reference_ids`, `tracker_item_ref`) and every record the diff closes where profile `defect_log` points.
 
-   The section profile `verify_section` names (default `Manual Verification`) is not optional: it states what a reviewer or QA runs to validate the **result**, not that CI passed, and it is the input `git-verify-pr` executes. Automated coverage belongs in its own section; it does not fill this one. A step also has to be runnable by the stage, which holds the workspace still for as long as it judges (`git-finalize-pr` > Isolation): a step never moves that workspace, so one needing a branch or a commit makes them in a throwaway repository. A PR that leaves the verification section empty cannot earn `ai:verified` - it never declared what "working" means.
+   The section profile `verify_section` names (default `Manual Verification`) is not optional - unless a caller's `--template` has none, which only a flow that runs no verification stage on its pull requests may pass: it states what a reviewer or QA runs to validate the **result**, not that CI passed, and it is the input `git-verify-pr` executes. Automated coverage belongs in its own section; it does not fill this one. A step also has to be runnable by the stage, which holds the workspace still for as long as it judges (`git-finalize-pr` > Isolation): a step never moves that workspace, so one needing a branch or a commit makes them in a throwaway repository. A PR that leaves the verification section empty cannot earn `ai:verified` - it never declared what "working" means.
 
    A step is written so that two readers perform the same actions. It names the state it starts from - including what the environment does by **default**, whenever that default is not where the step wants the reader to be - and, for behaviour that differs by role, permission or tenant, which one each step runs as, plus what the others must NOT see. A step that leaves either implicit is executed differently by whoever reads it, and what comes back describes a different run: the owner following it lands somewhere the change never claimed to alter, sees the old behaviour, and reports the feature broken.
 
@@ -39,7 +41,7 @@ State one value each, e.g. `Risk: low | Size: small`.
 ## Verify
 
 - What it published holds nothing `git-commit-conventions` forbids in a published artifact.
-- Exactly one open PR for the branch; it targets the resolved base; the body has real content (no template hint comments left); every step in the verification section states the state it starts from and an expected result the change itself cannot falsify. When the pack default was used, Why carries its three labelled lines, Impact says what a person using the project notices, each section stays within the ceiling its comment sets, and none restates Changes. Every `digest_exclude` block the live body held before a rebuild is in the new body, byte for byte.
+- Exactly one open PR for the branch; it targets the resolved base; the body has real content (no template hint comments left); every step in the verification section states the state it starts from and an expected result the change itself cannot falsify. A caller's `--template` was the one filled. When the pack default was used, Why carries its three labelled lines, Impact says what a person using the project notices, each section stays within the ceiling its comment sets, and none restates Changes. Every `digest_exclude` block the live body held before a rebuild is in the new body, byte for byte.
 
 ## Scope / hand-off
 
