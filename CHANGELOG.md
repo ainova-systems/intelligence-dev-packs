@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-31
+
+`git-open-pr` takes a caller's own body template, and `git-review-pr` re-reviews while a finding is still unresolved.
+
 ### Added
 
 - `git-open-pr --template <path>`: a caller whose pull requests are not code changes passes its own body template, which wins over profile `pr_template` and the repository's own.
+
+### Changed
+
+- The repository's own Intelligence project moved to Intelligence 0.30.8.
 
 ### Fixed
 
