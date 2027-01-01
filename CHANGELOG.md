@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README opens on the problem the packs solve, one real review from this repository, and a way to try only the code review; install and version details moved further down.
+
 ## [0.25.0] - 2026-12-31
 
 `git-open-pr` takes a caller's own body template, and `git-review-pr` re-reviews while a finding is still unresolved.

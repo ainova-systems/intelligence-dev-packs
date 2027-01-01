@@ -48,7 +48,7 @@ intelligence package add @ainova-systems/spec   # spec-driven projects only
 intelligence package add @ainova-systems/herdr  # agents under Herdr Core (hc) only
 ```
 
-The result in `intelligence.yaml`:
+The result in `intelligence.yaml`. `package add` records `^` and the newest tag of this repository for every package, so the example shows what it records while 0.25.1 is the newest:
 
 ```yaml
 registries:
@@ -56,11 +56,11 @@ registries:
 
 packages:
   "@ainova-systems/core":
-    version: "^0.18.0"          # what package add records: ^ and the newest tag
+    version: "^0.25.1"
   "@ainova-systems/spec":
-    version: "^0.18.0"
+    version: "^0.25.1"
   "@ainova-systems/herdr":      # first released in 0.24.0
-    version: "^0.24.0"
+    version: "^0.25.1"
 ```
 
 ### How resolution works
@@ -112,6 +112,8 @@ The script copies each selected pack's `skills/*` folders into `~/.claude/skills
 
 Notes:
 - Global mode installs skills only. Rules and agents are project-level; add them per project via Mode A / B / D.
+- `CLAUDE_SKILLS_DIR=.claude/skills` installs into one project instead, which is how the root README's "Try only the review" path uses the script. The review reads untracked files, so that path lists `.claude/` in the repository's `info/exclude` (`git rev-parse --git-path info/exclude`, which also finds it from a linked worktree); otherwise the installed skills show up in the review as an unrelated change.
+- A forked skill names a pack agent it runs on, such as `dev-review-changes` on `dev-code-reviewer`. Without that agent, Claude Code 2.1.352 printed a note that the agent was not loaded (with `claude -p`, on standard error), and ran the skill on its general-purpose agent. Only Modes A, B and D bring the agent.
 - Without a project profile, skills auto-detect the branch model and commands from the repository and ask when ambiguous.
 
 Uninstall: delete the installed skill folders from `~/.claude/skills/`.
