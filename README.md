@@ -28,13 +28,14 @@ For an existing git project in Claude Code, without the rest of the process. Thi
 git clone https://github.com/ainova-systems/intelligence-dev-packs ~/intelligence-dev-packs
 cd your-project
 CLAUDE_SKILLS_DIR=.claude/skills bash ~/intelligence-dev-packs/scripts/claude-install-global.sh core
+echo .claude/ >> .git/info/exclude       # keep the installed skills out of the review and out of git
 claude -p "/dev-review-changes main"     # or type /dev-review-changes main in a Claude Code session
 ```
 
 - `main` is the base branch. The review reads everything between the merge-base with it and the working tree: commits, staged, unstaged and untracked files.
 - It only reads: it does not edit, stage or commit. It lists findings as Critical, Warning and Suggestion, each with a file and line, and ends with a verdict: `BLOCK`, `PASS-WITH-WARNINGS` or `CLEAN`. It checks against your project's own rules, where it has any, and against the surrounding code.
-- The skill names the packs' reviewer agent, `dev-code-reviewer`, which this path does not install. Claude Code 2.1.352 said so in the first line of the report and ran the review on its general-purpose agent. The [Quick start](#quick-start) installs the agent and the rules the review checks against.
-- Without `CLAUDE_SKILLS_DIR`, the script installs into `~/.claude/skills/`, for every project. To remove the skills, delete the installed folders.
+- The skill names the packs' reviewer agent, `dev-code-reviewer`, which this path does not install. Claude Code 2.1.352 printed a note that the agent was not loaded (with `claude -p`, on standard error) and ran the review on its general-purpose agent. The [Quick start](#quick-start) installs the agent and the rules the review checks against.
+- Without `CLAUDE_SKILLS_DIR`, the script installs into `~/.claude/skills/`, for every project. To remove the skills, delete the installed folders and the `.claude/` line in `.git/info/exclude`.
 
 ## Quick start
 
