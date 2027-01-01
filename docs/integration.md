@@ -112,6 +112,8 @@ The script copies each selected pack's `skills/*` folders into `~/.claude/skills
 
 Notes:
 - Global mode installs skills only. Rules and agents are project-level; add them per project via Mode A / B / D.
+- `CLAUDE_SKILLS_DIR=.claude/skills` installs into one project instead, which is how the root README's "Try only the review" path uses the script.
+- A forked skill names a pack agent it runs on, such as `dev-review-changes` on `dev-code-reviewer`. Without that agent, Claude Code 2.1.352 said in the first line of the result that the agent was not loaded, and ran the skill on its general-purpose agent. Only Modes A, B and D bring the agent.
 - Without a project profile, skills auto-detect the branch model and commands from the repository and ask when ambiguous.
 
 Uninstall: delete the installed skill folders from `~/.claude/skills/`.
