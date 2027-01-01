@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1] - 2027-01-01
+
+The README opens on the problem, one real review and a way to try only the code review.
+
 ### Changed
 
-- The README opens on the problem the packs solve, one real review from this repository, and a way to try only the code review; install and version details moved further down.
+- The README opens on the problem the packs solve, one real review from this repository, and a way to try only the code review; install and version details moved further down, and the `intelligence.yaml` examples show the range `package add` records.
 
 ## [0.25.0] - 2026-12-31
 
